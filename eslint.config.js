@@ -22,11 +22,13 @@ export default tseslint.config(
     },
   },
   {
-    // Tests build malformed data on purpose, which the types would otherwise forbid.
+    // Tests build malformed data on purpose, which the types would otherwise forbid, and index
+    // arrays they have just built (a wrong index fails the test anyway).
     files: ["tests/**/*.ts"],
     rules: {
       "@typescript-eslint/no-explicit-any": "off",
       "@typescript-eslint/no-dynamic-delete": "off",
+      "@typescript-eslint/no-non-null-assertion": "off",
     },
   },
 );

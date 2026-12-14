@@ -6,15 +6,15 @@
 // Map data © OpenStreetMap contributors, ODbL.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { checkExtract, fetchExtract, query } from "./osm/overpass.ts";
 import { readPin, sha256, writePin } from "./osm/pin.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
-export const RAW = `${root}/data/raw/osm.json`;
-export const PIN = `${root}/config/osm.sha256`;
+export const RAW = join(root, "data", "raw", "osm.json");
+export const PIN = join(root, "config", "osm.sha256");
 const NAME = "osm.json";
 
 async function main(args: string[]): Promise<void> {

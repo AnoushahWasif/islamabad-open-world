@@ -1,0 +1,17 @@
+{
+  "input": 10120,
+  "kept": {
+    "roads": 3808,
+    "buildings": 4560,
+    "areas": 224
+  },
+  "dropped": {
+    "inside a military or diplomatic area": 296,
+    "military or diplomatic": 6,
+    "not a road for cars": 1112,
+    "outside the box": 111,
+    "too small": 3
+  },
+  "bytes": 1412722,
+  "gzipBytes": 345953
+}

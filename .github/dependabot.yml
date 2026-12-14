@@ -12,6 +12,13 @@ updates:
     groups:
       npm:
         update-types: [minor, patch]
+    ignore:
+      # The runtime is Node 22 (.nvmrc); types for a newer Node allow APIs that don't exist.
+      - dependency-name: "@types/node"
+        update-types: [version-update:semver-major]
+      # typescript-eslint doesn't support TypeScript 7 yet (#7).
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
   - package-ecosystem: github-actions
     directory: /
     schedule:

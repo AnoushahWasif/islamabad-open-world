@@ -1,7 +1,9 @@
 // One Overpass query for the game's box. The public server is shared and often busy, so the
 // fetch retries with backoff, and the reply is checked before anything is saved.
 
-export const BOX = { south: 33.68, west: 73.02, north: 33.755, east: 73.1 } as const;
+import { BOX } from "../../src/map/area.ts";
+
+export { BOX };
 export const ENDPOINT = "https://overpass-api.de/api/interpreter";
 export const USER_AGENT = "osm-extract-script/0.1";
 export const MAX_BYTES = 100 * 1024 * 1024;

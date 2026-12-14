@@ -2,7 +2,7 @@
 
 A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenue, Blue Area, Faisal Mosque, Pakistan Monument and the Margalla Road up to Daman-e-Koh, built from OpenStreetMap data at real scale. It runs in the browser on a phone or a laptop, with no install and no account.
 
-**Status:** day 1 of the plan, architecture under review ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). Nothing is playable yet.
+**Status:** day 1 of 12 done, architecture agreed ([docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)). Nothing is playable yet.
 
 ## Quick start
 

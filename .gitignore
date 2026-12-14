@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.log
+.env
+.DS_Store
+.vscode/
+.idea/
+# Raw OpenStreetMap downloads: re-fetched and hash-checked by the data script
+data/raw/

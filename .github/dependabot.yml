@@ -1,0 +1,20 @@
+version: 2
+
+# A release has to be a week old before it's proposed: hijacked packages are usually caught and
+# pulled within days. Security updates are separate (repo settings) and skip the wait.
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7
+    groups:
+      npm:
+        update-types: [minor, patch]
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    cooldown:
+      default-days: 7

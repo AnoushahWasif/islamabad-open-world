@@ -21,4 +21,12 @@ export default tseslint.config(
       ],
     },
   },
+  {
+    // Tests build malformed data on purpose, which the types would otherwise forbid.
+    files: ["tests/**/*.ts"],
+    rules: {
+      "@typescript-eslint/no-explicit-any": "off",
+      "@typescript-eslint/no-dynamic-delete": "off",
+    },
+  },
 );

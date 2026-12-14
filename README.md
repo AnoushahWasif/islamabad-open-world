@@ -2,7 +2,33 @@
 
 A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenue, Blue Area, Faisal Mosque, Pakistan Monument and the Margalla Road up to Daman-e-Koh, built from OpenStreetMap data at real scale. It runs in the browser on a phone or a laptop, with no install and no account.
 
-**Status:** day 2 of 12: the map data is in; nothing is drawn yet. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** day 3 of 12: the city is on screen with a fly-through camera; no car yet. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+![Central Islamabad from above Blue Area, looking north-west: sector blocks, a dual carriageway and fog at 800 m](docs/screenshots/day3-city.png)
+
+## What it does so far
+
+`npm run dev` opens the city above Blue Area. Fly with W/A/S/D or the arrow keys, Q/E to go down and up, Shift to go faster, and drag to look around. The corner shows frames per second, draw calls, triangles and tiles drawn.
+
+- The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
+- The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
+- Everything is flat-coloured geometry built in code. There are no textures or downloaded models.
+
+Measured on 15 December 2026:
+
+| | |
+|---|---|
+| Whole city | 214 tiles, 108,979 triangles; built in 99 ms after a 41 ms check (laptop, Node) |
+| Start view | 23 draw calls, 11.6k triangles, 19 tiles (budget: 150 draws, 300k triangles) |
+| Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
+| Download | JS 137 KB gzipped (budget 400 KB), map 346 KB gzipped (budget 3 MB) |
+
+The phone number is still to come: it's measured on a real phone on day 5.
+
+Limits right now:
+- **The ground is flat.** The Margalla Hills arrive with the terrain on day 6, and bridges lie flat on the road below them until then.
+- **Fog hides everything past 800 m.** That's the price of the draw-call budget; landmarks further away can't be seen yet.
+- **No touch controls yet.** A finger drag on a phone looks around but can't move.
 
 ## Map data
 

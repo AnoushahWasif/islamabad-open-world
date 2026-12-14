@@ -29,7 +29,7 @@ The converter keeps only what the game draws. It uses a tag whitelist: road type
 
 Coordinates are projected onto a flat local plane around the box centre (metres east and north). Over 8 km the error is under 0.1%.
 
-**Terrain** (the Margalla Hills, the climb to Daman-e-Koh) comes from the Copernicus GLO-30 elevation model: one 1°×1° tile, free with attribution, with no account needed. It's downsampled to a coarse height grid. If its terms or download turn out to be a problem on day 6, the fallback is hills shaped by hand from a few points.
+**Terrain** (the Margalla Hills, the climb to Daman-e-Koh) comes from the Copernicus GLO-30 elevation model (her pick, 14 Dec 2026): one 1°×1° tile, free with attribution, with no account needed. It's downsampled to a coarse height grid. Its attribution goes next to OpenStreetMap's in the game and the README. Like the OSM extract, the raw tile is pinned by hash and git-ignored.
 
 **Licence.** OSM data is © OpenStreetMap contributors under the ODbL. The map files derived from it are a derivative database, so they're published under the ODbL, while the code stays MIT. Attribution is always visible: a corner line in the game, a credits screen, and the README.
 
@@ -48,10 +48,10 @@ Coordinates are projected onto a flat local plane around the box centre (metres 
 | Map loader | `src/map/` | Loads `public/map/*`, checks the schema and size caps, builds a grid index for collisions and lookups |
 | World | `src/world/` | Ground, road ribbons, extruded buildings merged per 500 m tile, terrain, water, instanced trees, landmark models built in code |
 | Car | `src/car/` | Arcade physics as pure functions at a fixed 60 Hz step; input (keyboard, touch); chase camera |
-| Traffic | `src/traffic/` | Lane graph from the roads, left-lane following, spacing, spawning and despawning |
+| Traffic | `src/traffic/` | Left-lane following, spacing, spawning and despawning, on a lane graph precomputed by `build-map.ts` (building it on every phone load would be wasted work) |
 | Game | `src/game/` | Postcards, time trials, clock and weather, saves (versioned, checked on load) |
 | UI | `src/ui/` | HUD, mini-map drawn from the map data, menus, credits and attribution |
-| Data scripts | `scripts/` | `fetch-osm.ts`, `build-map.ts`, `build-terrain.ts` |
+| Data scripts | `scripts/` | `fetch-osm.ts`, `build-map.ts` (map files and the traffic lane graph), `build-terrain.ts` |
 
 Stack: TypeScript, Vite and three.js, with no game framework. Tests use Vitest, plus Playwright smoke tests in CI. Hosted on GitHub Pages, so it costs nothing and needs no AWS.
 
@@ -67,7 +67,7 @@ flowchart LR
     D --> E[map loader: schema + size checks]
     E --> F[world builders, per 500 m tile]
     E --> G[car physics: collisions, terrain height]
-    E --> H[traffic: lane graph]
+    E --> H[traffic: precomputed lane graph]
     F --> I[three.js renderer]
     G --> I
     H --> I
@@ -90,7 +90,7 @@ The target is a mid-range Android phone a few years old at 30 fps, and 60 fps on
 | Download | JS at most 400 KB gzipped (three.js is most of it), map data at most 3 MB gzipped |
 | First playable | under 5 s on 4G |
 
-The game has a performance overlay (fps and draw calls). The numbers in the README will come from a real phone.
+The game has a performance overlay (fps and draw calls). The numbers in the README will come from her phone (her pick, 14 Dec 2026), measured from day 5 on.
 
 ## Testing
 
@@ -123,7 +123,7 @@ The game has a performance overlay (fps and draw calls). The numbers in the READ
 - **No brand logos or signage.** Centaurus is a shape only.
 - **No real people.**
 
-## Decisions (draft, for approval)
+## Decisions (approved 14 Dec 2026)
 
 1. three.js + TypeScript + Vite, with no game framework. three.js is the one runtime dependency.
 2. Own arcade car model, pure functions at a fixed 60 Hz step, so it can be unit-tested (her pick).
@@ -132,7 +132,9 @@ The game has a performance overlay (fps and draw calls). The numbers in the READ
 5. A low-poly, flat-shaded look made in code. No textures or 3D models taken from elsewhere, so there's nothing to license and the download stays small.
 6. A static site on GitHub Pages: no backend, no analytics, progress in `localStorage`.
 7. Left-hand traffic.
-8. Terrain from Copernicus GLO-30, checked on day 6, or hand-shaped hills if that doesn't work out.
+8. Terrain from Copernicus GLO-30 (her pick).
+9. Performance is measured on her phone (her pick).
+10. The CSP stays strict in the shipped site. CSS lives in a linked file, not imported into modules, so Vite's dev server doesn't need inline styles. The page test fails if a build ever ships a relaxed policy.
 
 ## Plan
 
@@ -150,11 +152,6 @@ The game has a performance overlay (fps and draw calls). The numbers in the READ
 | 10 | Traffic: lane graph, left-lane driving, spawning |
 | 11 | Playwright smoke tests, GitHub Pages deploy, performance numbers |
 | 12 | README, demo GIF, limitations |
-
-## Open questions
-
-- Which phone to measure on (day 5)? Hers would be the honest choice.
-- Is Copernicus GLO-30 acceptable for terrain, or should the hills be hand-shaped from the start?
 
 ## Limitations known before starting
 

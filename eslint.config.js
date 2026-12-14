@@ -1,0 +1,24 @@
+import js from "@eslint/js";
+import globals from "globals";
+import tseslint from "typescript-eslint";
+
+export default tseslint.config(
+  { ignores: ["dist", "node_modules", "coverage"] },
+  js.configs.recommended,
+  ...tseslint.configs.strict,
+  {
+    languageOptions: { globals: { ...globals.browser, ...globals.node } },
+    rules: {
+      // Text from OpenStreetMap is user-contributed: it goes into the page as text, never HTML.
+      "no-restricted-properties": [
+        "error",
+        { property: "innerHTML", message: "Use textContent; map names are untrusted." },
+        { property: "outerHTML", message: "Use textContent; map names are untrusted." },
+      ],
+      "no-restricted-syntax": [
+        "error",
+        { selector: "CallExpression[callee.property.name='insertAdjacentHTML']", message: "No HTML strings." },
+      ],
+    },
+  },
+);

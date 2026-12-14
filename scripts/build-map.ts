@@ -30,15 +30,16 @@ function main(args: string[]): void {
   checkPinned(PIN, "osm.json", raw);
   const { city, stats } = convert(checkExtract(raw));
   const json = JSON.stringify(city);
+  const bytes = Buffer.byteLength(json);
   const gzipped = gzipSync(json).length;
   mkdirSync(dirname(CITY), { recursive: true });
   writeFileSync(CITY, json);
   mkdirSync(dirname(STATS), { recursive: true });
-  writeFileSync(STATS, `${JSON.stringify({ ...stats, bytes: json.length, gzipBytes: gzipped }, null, 2)}\n`);
+  writeFileSync(STATS, `${JSON.stringify({ ...stats, bytes, gzipBytes: gzipped }, null, 2)}\n`);
 
   console.log(`kept ${stats.kept.roads} roads, ${stats.kept.buildings} buildings, ${stats.kept.areas} areas from ${stats.input} ways`);
   for (const [reason, count] of Object.entries(stats.dropped)) console.log(`  dropped ${count}: ${reason}`);
-  console.log(`${CITY}: ${json.length.toLocaleString()} bytes, ${gzipped.toLocaleString()} gzipped`);
+  console.log(`${CITY}: ${bytes.toLocaleString()} bytes, ${gzipped.toLocaleString()} gzipped`);
   if (gzipped > BUDGET_GZIP_BYTES) {
     console.error(`over the ${BUDGET_GZIP_BYTES.toLocaleString()} byte gzip budget`);
     process.exitCode = 1;

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { loadCity } from "../src/map/load.ts";
+import { loadCity, loadTerrain } from "../src/map/load.ts";
 import { MapError } from "../src/map/schema.ts";
 
 const real = readFileSync(new URL("../public/map/city.json", import.meta.url), "utf8");
@@ -35,5 +35,20 @@ describe("loadCity", () => {
   it("counts the cap in bytes, so multi-byte names can't slip past it", async () => {
     const urdu = "ش".repeat(600); // 600 characters, 1,200 bytes
     await expect(loadCity("x", serve(() => new Response(urdu)), 1000)).rejects.toThrow(/too large/);
+  });
+});
+
+describe("loadTerrain", () => {
+  const realTerrain = readFileSync(new URL("../public/map/terrain.json", import.meta.url), "utf8");
+
+  it("loads and checks the real terrain", async () => {
+    const t = await loadTerrain("map/terrain.json", serve(() => new Response(realTerrain)));
+    expect(t.heights.length).toBe(t.cols * t.rows);
+  });
+
+  it("names the terrain file in its errors", async () => {
+    await expect(loadTerrain("x", serve(() => new Response("nope", { status: 500 })))).rejects.toThrow(/terrain file didn't load \(HTTP 500\)/);
+    await expect(loadTerrain("x", serve(() => new Response(realTerrain)), 1000)).rejects.toThrow(/terrain file is too large/);
+    await expect(loadTerrain("x", serve(() => new Response(JSON.stringify({ version: 1 }))))).rejects.toThrow(/terrain: unknown field|terrain: missing/);
   });
 });

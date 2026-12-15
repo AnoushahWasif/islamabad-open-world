@@ -5,12 +5,12 @@
 import { ShapeUtils, Vector2 } from "three";
 
 import type { Building, City, Road, RoadKind } from "../map/schema.ts";
-import { heightAt, type Terrain } from "../map/terrain.ts";
-import { addGround, areaFinder } from "./ground.ts";
+import type { Terrain } from "../map/terrain.ts";
+import { addGround, areaFinder, meshHeightAt, TILE_SIZE } from "./ground.ts";
 import { BUILDING_COLOURS, ROAD_COLOURS, WALL_FOOT_SHADE, rgb } from "./palette.ts";
 import { MeshBuilder, pairs, toWorld, type MeshData } from "./mesh.ts";
 
-export const TILE_SIZE = 500;
+export { TILE_SIZE };
 /** A mitred join is never pushed out further than this many half-widths, so a hairpin doesn't
  * throw a spike across the map. */
 export const MITER_LIMIT = 2;
@@ -19,19 +19,20 @@ export type Ground = (east: number, north: number) => number;
 const FLAT: Ground = () => 0;
 
 /** Roads are split into pieces no longer than this so they follow the ground between map points. */
-export const ROAD_STEP = 20;
+export const ROAD_STEP = 7;
 
-// Heights above the ground for roads. The ground mesh is flat between its own points while roads
-// follow the height grid, so they sit a little higher on slopes; bigger roads go on top where
+// Heights above the drawn ground for roads. A road and the ground are both made of flat pieces,
+// but their creases don't line up, so on a hill road the ground can bulge up to ~0.33 m above a
+// straight road piece (measured on the real map with 7 m pieces). Bigger roads go on top where
 // they cross smaller ones.
-const ROAD_Y: Record<RoadKind, number> = {
-  track: 0.2,
-  service: 0.21,
-  minor: 0.22,
-  tertiary: 0.23,
-  secondary: 0.24,
-  primary: 0.25,
-  trunk: 0.26,
+export const ROAD_Y: Record<RoadKind, number> = {
+  track: 0.35,
+  service: 0.36,
+  minor: 0.37,
+  tertiary: 0.38,
+  secondary: 0.39,
+  primary: 0.4,
+  trunk: 0.41,
 };
 const UP = [0, 1, 0] as [number, number, number];
 
@@ -158,7 +159,7 @@ export function buildTiles(city: City, terrain?: Terrain): Tile[] {
     }
     return t;
   };
-  const ground: Ground = terrain ? (e, n) => heightAt(terrain, e, n) : FLAT;
+  const ground: Ground = terrain ? (e, n) => meshHeightAt(terrain, e, n) : FLAT;
   for (const r of city.roads) addRoad(byKey(tileKey(centreOf(r.points))).roads, r, ground);
   for (const b of city.buildings) addBuilding(byKey(tileKey(centreOf(b.outline))).buildings, b, ground);
   if (terrain) {

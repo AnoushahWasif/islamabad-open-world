@@ -2,7 +2,9 @@
 
 A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenue, Blue Area, Faisal Mosque, Pakistan Monument and the Margalla Road up to Daman-e-Koh, built from OpenStreetMap data at real scale. It runs in the browser on a phone or a laptop, with no install and no account.
 
-**Status:** day 4 of 12: you can drive a car round central Islamabad on a laptop keyboard. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
+
+**Status:** day 5 of 12: drive round central Islamabad with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ![The car on Jinnah Avenue in Blue Area, seen from the chase camera](docs/screenshots/day4-drive.png)
 

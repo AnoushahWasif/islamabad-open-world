@@ -8,7 +8,9 @@ import { MeshBuilder, pairs, toWorld } from "./mesh.ts";
 import { AREA_COLOURS, GROUND, rgb } from "./palette.ts";
 
 export const TILE_SIZE = 500;
-export const GROUND_STEP = 15; // metres, roughly; adjusted so it divides the tile exactly
+// Metres, roughly (adjusted so it divides the tile exactly). The source grid's own spacing: 15 m only
+// smoothed the edges of parks, at 4x the triangles and over twice the build time.
+export const GROUND_STEP = 30;
 
 // Where areas overlap, the higher one wins: water in a park shows as water.
 const PRIORITY: Record<AreaKind, number> = { wood: 1, grass: 2, park: 3, water: 4 };

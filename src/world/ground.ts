@@ -12,36 +12,48 @@ export const GROUND_STEP = 15; // metres, roughly; adjusted so it divides the ti
 // Where areas overlap, the higher one wins: water in a park shows as water.
 const PRIORITY: Record<AreaKind, number> = { wood: 1, grass: 2, park: 3, water: 4 };
 
-type Indexed = { kind: AreaKind; ring: [number, number][]; box: [number, number, number, number] };
+type Indexed = { kind: AreaKind; ring: [number, number][]; south: number; north: number };
 
-/** Which area (if any) covers a point. Bounding boxes first, then an even-odd ray test. */
+/** Which area (if any) covers a point, by the even-odd rule. The ground asks row by row, so for
+ * each row the places where every outline crosses it are worked out once; a point is then inside
+ * an area if an odd number of those crossings lie east of it. Big wood outlines on the hills have
+ * thousands of points, and testing each one per ground point took seconds. */
 export function areaFinder(areas: Area[]): (east: number, north: number) => AreaKind | undefined {
   const indexed: Indexed[] = areas
     .map((a) => {
       const ring = pairs(a.outline);
-      const es = ring.map((p) => p[0]);
       const ns = ring.map((p) => p[1]);
-      return { kind: a.kind, ring, box: [Math.min(...es), Math.min(...ns), Math.max(...es), Math.max(...ns)] as Indexed["box"] };
+      return { kind: a.kind, ring, south: Math.min(...ns), north: Math.max(...ns) };
     })
     .sort((a, b) => PRIORITY[b.kind] - PRIORITY[a.kind]);
+  const rows = new Map<number, { kind: AreaKind; crossings: number[] }[]>();
+  const row = (n: number) => {
+    let r = rows.get(n);
+    if (!r) {
+      r = indexed.filter((a) => n >= a.south && n <= a.north).map((a) => ({ kind: a.kind, crossings: crossings(a.ring, n) }));
+      rows.set(n, r);
+    }
+    return r;
+  };
   return (e, n) => {
-    for (const a of indexed) {
-      const [w, s, east, north] = a.box;
-      if (e < w || e > east || n < s || n > north) continue;
-      if (inside(a.ring, e, n)) return a.kind;
+    for (const a of row(n)) {
+      let east = 0;
+      for (const x of a.crossings) if (e < x) east++;
+      if (east % 2 === 1) return a.kind;
     }
     return undefined;
   };
 }
 
-function inside(ring: [number, number][], e: number, n: number): boolean {
-  let hit = false;
+/** Where the outline's edges cross the line north = n (an edge counts when it spans n). */
+function crossings(ring: [number, number][], n: number): number[] {
+  const xs: number[] = [];
   for (let i = 0, j = ring.length - 1; i < ring.length; j = i++) {
     const [ei, ni] = ring[i] ?? [0, 0];
     const [ej, nj] = ring[j] ?? [0, 0];
-    if (ni > n !== nj > n && e < ((ej - ei) * (n - ni)) / (nj - ni) + ei) hit = !hit;
+    if (ni > n !== nj > n) xs.push(((ej - ei) * (n - ni)) / (nj - ni) + ei);
   }
-  return hit;
+  return xs;
 }
 
 /** Points from a to b inclusive, about `step` apart, always landing exactly on a and b. */

@@ -22,6 +22,7 @@ import type { Car } from "../car/car.ts";
 import type { View } from "../car/chase.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
 import type { Bounds } from "./fly.ts";
+import { FOV, verticalFov } from "./fov.ts";
 import type { Tile } from "./geometry.ts";
 import type { MeshData } from "./mesh.ts";
 import { GROUND } from "./palette.ts";
@@ -99,7 +100,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
     return { centre: tile.centre, meshes };
   });
 
-  const camera = new PerspectiveCamera(60, 1, 0.5, VIEW_DISTANCE + 200);
+  const camera = new PerspectiveCamera(FOV, 1, 0.5, VIEW_DISTANCE + 200);
   const carMesh = carModel();
   scene.add(carMesh);
 
@@ -127,6 +128,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       const h = canvas.clientHeight;
       renderer.setSize(w, h, false);
       camera.aspect = w / Math.max(h, 1);
+      camera.fov = verticalFov(camera.aspect);
       camera.updateProjectionMatrix();
     },
   };

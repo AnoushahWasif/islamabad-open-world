@@ -12,6 +12,7 @@ export const LOOK_AT = 1.2; // height of the point the camera looks at
 export const LOOK_AHEAD = 5; // m in front of the car, so the car sits low in the frame and the road shows
 export const LAG = 5; // per second: how fast the camera catches up with the car's heading
 export const NEAREST = 2; // never closer to the car than this, even against a wall
+export const ABOVE_GROUND = 1.5; // the eye never goes lower than this over the ground under it
 const WALL_GAP = 0.3;
 
 const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
@@ -23,14 +24,18 @@ export function followYaw(cameraYaw: number, carYaw: number, dt: number): number
   return wrap(cameraYaw + wrap(carYaw - cameraYaw) * t);
 }
 
-export function chaseView(car: Car, cameraYaw: number, walls: Walls): View {
+/** `ground` gives the ground height at a map point (flat at 0 by default). */
+export function chaseView(car: Car, cameraYaw: number, walls: Walls, ground: (east: number, north: number) => number = () => 0): View {
   let distance = BEHIND;
   const [de, dn] = [-Math.sin(cameraYaw), -Math.cos(cameraYaw)];
   const hit = firstWall(walls, [car.east, car.north], [de, dn], BEHIND);
   if (hit !== undefined) distance = Math.max(NEAREST, hit - WALL_GAP);
+  const [ee, en] = [car.east + de * distance, car.north + dn * distance];
+  const under = ground(car.east, car.north);
   return {
-    eye: [car.east + de * distance, car.north + dn * distance, HEIGHT],
-    target: [car.east - de * LOOK_AHEAD, car.north - dn * LOOK_AHEAD, LOOK_AT],
+    // Going up a hill the ground behind is lower; going down it's higher, so the eye is kept above it.
+    eye: [ee, en, Math.max(under + HEIGHT, ground(ee, en) + ABOVE_GROUND)],
+    target: [car.east - de * LOOK_AHEAD, car.north - dn * LOOK_AHEAD, under + LOOK_AT],
   };
 }
 

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import type { Car } from "../src/car/car.ts";
-import { BEHIND, chaseView, followYaw, HEIGHT, LOOK_AHEAD, LOOK_AT, NEAREST } from "../src/car/chase.ts";
+import { ABOVE_GROUND, BEHIND, chaseView, followYaw, HEIGHT, LOOK_AHEAD, LOOK_AT, NEAREST } from "../src/car/chase.ts";
 import { buildWalls } from "../src/map/walls.ts";
 
 const car: Car = { east: 10, north: 20, yaw: 0, speed: 0, steer: 0 };
@@ -59,5 +59,21 @@ describe("followYaw", () => {
     expect(followYaw(0.5, 1, 0)).toBe(0.5);
     expect(followYaw(0.5, 1, -1)).toBe(0.5);
     expect(followYaw(0.5, 1, Number.NaN)).toBe(0.5);
+  });
+});
+
+describe("chaseView on hills", () => {
+  it("rides with the ground under the car", () => {
+    const v = chaseView(car, 0, open, () => 600);
+    expect(v.eye[2]).toBe(600 + HEIGHT);
+    expect(v.target[2]).toBe(600 + LOOK_AT);
+  });
+
+  it("stays above the ground behind when driving downhill", () => {
+    // Facing north down a slope: the ground behind (south) is higher.
+    const downhill = (_e: number, n: number) => 600 - n; // 1 m higher per metre south
+    const v = chaseView(car, 0, open, downhill);
+    expect(v.eye[2]).toBeCloseTo(downhill(10, 20 - BEHIND) + ABOVE_GROUND);
+    expect(v.eye[2]).toBeGreaterThan(downhill(10, 20) + HEIGHT);
   });
 });

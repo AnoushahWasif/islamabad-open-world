@@ -56,12 +56,14 @@ function carModel(): Group {
 }
 
 export type World = {
-  render(view: View, car: Car | undefined): { drawCalls: number; triangles: number; tiles: number };
+  /** `carUp` is the ground height under the car. */
+  render(view: View, car: Car | undefined, carUp: number): { drawCalls: number; triangles: number; tiles: number };
   resize(): void;
   device(): Device;
 };
 
-export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds): World {
+/** `floor` is the height of the plain drawn around the map, past the edge of the terrain. */
+export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds, floor: number): World {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: window.devicePixelRatio <= 1,
@@ -81,10 +83,10 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   const depth = bounds.north - bounds.south + 2000;
   const ground = new Mesh(new PlaneGeometry(width, depth), new MeshLambertMaterial({ color: GROUND }));
   ground.rotation.x = -Math.PI / 2;
-  ground.position.set((bounds.west + bounds.east) / 2, 0, -(bounds.south + bounds.north) / 2);
+  ground.position.set((bounds.west + bounds.east) / 2, floor - 0.5, -(bounds.south + bounds.north) / 2);
   scene.add(ground);
 
-  // Flat layers are drawn slightly towards the camera so they don't flicker against the ground.
+  // Roads are drawn slightly towards the camera so they don't flicker against the ground.
   const flat = (factor: number) =>
     new MeshLambertMaterial({
       vertexColors: true,
@@ -92,10 +94,14 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       polygonOffsetFactor: factor,
       polygonOffsetUnits: factor,
     });
-  const materials = { buildings: new MeshLambertMaterial({ vertexColors: true }), roads: flat(-2), areas: flat(-1) };
+  const materials = {
+    ground: new MeshLambertMaterial({ vertexColors: true }),
+    roads: flat(-2),
+    buildings: new MeshLambertMaterial({ vertexColors: true }),
+  };
 
   const placed = tiles.map((tile) => {
-    const meshes = (["areas", "roads", "buildings"] as const)
+    const meshes = (["ground", "roads", "buildings"] as const)
       .filter((layer) => tile[layer].indices.length > 0)
       .map((layer) => new Mesh(geometry(tile[layer]), materials[layer]));
     for (const m of meshes) scene.add(m);
@@ -107,13 +113,13 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   scene.add(carMesh);
 
   return {
-    render(view, car) {
+    render(view, car, carUp) {
       const [e, n, up] = view.eye;
       camera.position.set(e, up, -n);
       camera.lookAt(view.target[0], view.target[2], -view.target[1]);
       carMesh.visible = car !== undefined;
       if (car) {
-        carMesh.position.set(car.east, 0, -car.north);
+        carMesh.position.set(car.east, carUp, -car.north);
         carMesh.rotation.y = -car.yaw;
       }
       let shown = 0;

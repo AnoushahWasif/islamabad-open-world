@@ -2,15 +2,16 @@ import { runSteps } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
 import { BOX } from "./map/area.ts";
-import { loadCity } from "./map/load.ts";
+import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
+import { heightAt } from "./map/terrain.ts";
 import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
 import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
-import { flyFrom, flyView, stepFly, type Bounds } from "./world/fly.ts";
+import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles } from "./world/geometry.ts";
 import { createWorld } from "./world/scene.ts";
 
@@ -25,8 +26,12 @@ async function start(app: HTMLElement): Promise<void> {
   addCredits(app);
 
   let city;
+  let terrain;
   try {
-    city = await loadCity(`${import.meta.env.BASE_URL}map/city.json`);
+    [city, terrain] = await Promise.all([
+      loadCity(`${import.meta.env.BASE_URL}map/city.json`),
+      loadTerrain(`${import.meta.env.BASE_URL}map/terrain.json`),
+    ]);
   } catch (err) {
     status.textContent = err instanceof Error ? `Can't start: ${err.message}` : "Can't start.";
     status.classList.add("error");
@@ -39,7 +44,8 @@ async function start(app: HTMLElement): Promise<void> {
 
   const canvas = document.createElement("canvas");
   app.prepend(canvas);
-  const world = createWorld(canvas, buildTiles(city), bounds);
+  const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base);
+  const ground = (e: number, n: number) => heightAt(terrain, e, n);
   const track = { walls: buildWalls(city.buildings), bounds };
   world.resize();
   window.addEventListener("resize", () => world.resize());
@@ -66,7 +72,7 @@ async function start(app: HTMLElement): Promise<void> {
   let car = spawn(city, START);
   let carry = 0;
   let cameraYaw = car.yaw;
-  let view: View = chaseView(car, cameraYaw, track.walls);
+  let view: View = chaseView(car, cameraYaw, track.walls, ground);
   let fly = flyFrom(view);
   let free = false;
   let fps = 0;
@@ -85,12 +91,13 @@ async function start(app: HTMLElement): Promise<void> {
     ({ car, carry } = runSteps(car, driving, track, dt, carry));
     if (free) {
       fly = stepFly(fly, controls, dt, bounds);
+      fly = { ...fly, up: Math.max(fly.up, ground(fly.east, fly.north) + MIN_UP) };
       view = flyView(fly);
     } else {
       cameraYaw = followYaw(cameraYaw, car.yaw, dt);
-      view = chaseView(car, cameraYaw, track.walls);
+      view = chaseView(car, cameraYaw, track.walls, ground);
     }
-    const stats = world.render(view, car);
+    const stats = world.render(view, car, ground(car.east, car.north));
     fps = smoothFps(fps, dt);
     const summary = recorder.add({ dt, ...stats });
     if (summary) result = formatSummary(summary, world.device());

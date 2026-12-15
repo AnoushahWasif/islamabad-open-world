@@ -11,6 +11,7 @@ import {
   RADIUS,
   RAIN,
   runSteps,
+  slope,
   stepCar,
   type Car,
   type CarInput,
@@ -231,5 +232,37 @@ describe("spawn", () => {
   it("falls back to a main road, then to the given point", () => {
     expect(spawn(tiny([road("Other", true, "primary")]), [500, 500]).north).toBeCloseTo(50);
     expect(spawn(tiny([road(undefined, true)]), [7, 9])).toEqual({ east: 7, north: 9, yaw: 0, speed: 0, steer: 0 });
+  });
+});
+
+describe("stepCar on slopes", () => {
+  const hill = (grade: number): Track => ({ walls: buildWalls([]), bounds, ground: (_e, n) => 500 + n * grade });
+
+  it("reads the slope along the heading and to the right", () => {
+    const s = slope((e, n) => e * 0.05 + n * 0.1, 0, 0, 0); // facing north
+    expect(s.grade).toBeCloseTo(0.1);
+    expect(s.side).toBeCloseTo(0.05);
+    expect(slope((e, n) => e * 0.05 + n * 0.1, 0, 0, Math.PI).grade).toBeCloseTo(-0.1); // facing south: downhill
+  });
+
+  it("climbs slower and descends faster than on the flat", () => {
+    const time = (track: Track) => {
+      let car = parked;
+      let steps = 0;
+      while (car.speed < 25 && steps++ < 10_000) car = stepCar(car, { ...none, throttle: 1 }, track);
+      return steps;
+    };
+    expect(time(hill(0.1))).toBeGreaterThan(time(open) * 1.1);
+    expect(time(hill(-0.1))).toBeLessThan(time(open) * 0.9);
+  });
+
+  it("holds still on an ordinary slope when left alone, but rolls back on a very steep one", () => {
+    expect(drive(parked, none, 5, hill(0.12))).toEqual(parked);
+    expect(drive(parked, { ...none, handbrake: true }, 5, hill(0.2))).toEqual(parked);
+    expect(drive(parked, none, 3, hill(0.4)).north).toBeLessThan(-1);
+  });
+
+  it("still tops out at the speed cap going downhill", () => {
+    expect(drive(parked, { ...none, throttle: 1 }, 20, hill(-0.15)).speed).toBe(MAX_SPEED);
   });
 });

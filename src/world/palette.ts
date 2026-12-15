@@ -36,3 +36,19 @@ export const WALL_FOOT_SHADE = 0.68;
 export function rgb(hex: number, shade = 1): [number, number, number] {
   return [(((hex >> 16) & 255) / 255) * shade, (((hex >> 8) & 255) / 255) * shade, ((hex & 255) / 255) * shade];
 }
+
+/** Scrub and forest on the Margallas. OSM maps little of it as wood inside the box, so the ground
+ * turns this colour by itself as it climbs above the city and gets steep. */
+export const HILL = 0x6f8a52;
+export const CITY_LEVEL = 600; // m above sea level; Blue Area is ~560, Daman-e-Koh ~730
+const HILL_RISE = 120; // metres above CITY_LEVEL by which the ground is fully hill-coloured
+const STEEP = [0.12, 0.4]; // slope (rise over run) where steepness starts and finishes the change
+
+/** Plain ground colour, blended towards HILL by height and by steepness, whichever is more. */
+export function groundColour(height: number, steepness: number): [number, number, number] {
+  const byHeight = (height - CITY_LEVEL) / HILL_RISE;
+  const bySlope = (steepness - (STEEP[0] ?? 0)) / ((STEEP[1] ?? 1) - (STEEP[0] ?? 0));
+  const t = Math.min(1, Math.max(0, byHeight, bySlope));
+  const [a, b] = [rgb(GROUND), rgb(HILL)];
+  return [0, 1, 2].map((k) => (a[k] ?? 0) * (1 - t) + (b[k] ?? 0) * t) as [number, number, number];
+}

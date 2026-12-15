@@ -6,7 +6,7 @@ import { heightAt, type Terrain } from "../src/map/terrain.ts";
 import { addGround, areaFinder, GROUND_STEP, meshHeightAt } from "../src/world/ground.ts";
 import { addRoad, buildTiles, TILE_SIZE } from "../src/world/geometry.ts";
 import { MeshBuilder } from "../src/world/mesh.ts";
-import { AREA_COLOURS, GROUND, rgb } from "../src/world/palette.ts";
+import { AREA_COLOURS, CITY_LEVEL, GROUND, groundColour, HILL, rgb } from "../src/world/palette.ts";
 import { validateCity } from "../src/map/schema.ts";
 import { validateTerrain } from "../src/map/terrain.ts";
 
@@ -92,7 +92,7 @@ describe("addGround", () => {
     const find = areaFinder([square(1, "water", 0, 0, 100, 1000)]);
     const g = build({ west: 0, south: 0, east: 500, north: 500 }, find);
     const water = rgb(AREA_COLOURS.water);
-    const plain = rgb(GROUND);
+    const plain = groundColour(550, 0.1); // the ramp: low, 10% slope, still plain ground
     for (let i = 0; i < g.positions.length / 3; i++) {
       const colour = [g.colors[3 * i], g.colors[3 * i + 1], g.colors[3 * i + 2]].map((c) => Math.round((c ?? 0) * 1000));
       const want = (g.positions[3 * i] ?? 0) < 100 ? water : plain;
@@ -195,5 +195,21 @@ describe("roads on the real terrain", () => {
       }
     }
     expect(worst).toBeLessThan(0); // the ground never pokes through a road
+  });
+});
+
+describe("groundColour", () => {
+  const close = (a: number[], b: number[]) => a.forEach((v, k) => expect(v).toBeCloseTo(b[k] ?? 0, 5));
+
+  it("is plain ground in the flat city and hill green high up or on steep slopes", () => {
+    close(groundColour(560, 0.02), rgb(GROUND));
+    close(groundColour(CITY_LEVEL + 500, 0), rgb(HILL));
+    close(groundColour(560, 0.8), rgb(HILL));
+  });
+
+  it("blends in between, by whichever of height and steepness is further along", () => {
+    const half = groundColour(CITY_LEVEL + 60, 0);
+    const [g, h] = [rgb(GROUND), rgb(HILL)];
+    close(half, g.map((v, k) => (v + (h[k] ?? 0)) / 2));
   });
 });

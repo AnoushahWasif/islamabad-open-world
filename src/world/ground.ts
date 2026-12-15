@@ -5,7 +5,7 @@
 import type { Area, AreaKind } from "../map/schema.ts";
 import { heightAt, type Terrain } from "../map/terrain.ts";
 import { MeshBuilder, pairs, toWorld } from "./mesh.ts";
-import { AREA_COLOURS, GROUND, rgb } from "./palette.ts";
+import { AREA_COLOURS, groundColour, rgb } from "./palette.ts";
 
 export const TILE_SIZE = 500;
 // Metres, roughly (adjusted so it divides the tile exactly). The source grid's own spacing: 15 m only
@@ -101,7 +101,7 @@ export function addGround(
       const dn = (heightAt(terrain, e, n + d) - heightAt(terrain, e, n - d)) / (2 * d);
       const length = Math.hypot(de, 1, dn);
       const kind = findArea(e, n);
-      mesh.vertex(toWorld(e, n, h), [-de / length, 1 / length, dn / length], rgb(kind ? AREA_COLOURS[kind] : GROUND));
+      mesh.vertex(toWorld(e, n, h), [-de / length, 1 / length, dn / length], kind ? rgb(AREA_COLOURS[kind]) : groundColour(h, Math.hypot(de, dn)));
     }
   }
   const cols = es.length;

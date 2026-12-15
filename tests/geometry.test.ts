@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { MAP_VERSION, type Building, type City, type Road } from "../src/map/schema.ts";
-import { addArea, addBuilding, addRoad, buildTiles, MITER_LIMIT, TILE_SIZE, tileKey } from "../src/world/geometry.ts";
+import { addBuilding, addRoad, buildTiles, densify, MITER_LIMIT, ROAD_STEP, TILE_SIZE, tileKey } from "../src/world/geometry.ts";
 import { MeshBuilder, type MeshData } from "../src/world/mesh.ts";
 import { BUILDING_COLOURS, rgb, WALL_FOOT_SHADE } from "../src/world/palette.ts";
 
@@ -95,8 +95,9 @@ describe("roads", () => {
 
   it("keeps the full width through a right-angle bend", () => {
     const m = mesh((m) => addRoad(m, road([0, 0, 100, 0, 100, 100], 10)));
-    // the corner vertices sit on the mitre, sqrt(2) half-widths from the centre line's corner
-    const corner = [vertex(m.positions, 2), vertex(m.positions, 3)];
+    // the corner vertices sit on the mitre, sqrt(2) half-widths from the centre line's corner; the
+    // 100 m leg is split into 20 m pieces, so the corner is the 6th point
+    const corner = [vertex(m.positions, 10), vertex(m.positions, 11)];
     for (const c of corner) expect(Math.hypot(c[0] - 100, c[2] - 0)).toBeCloseTo(5 * Math.SQRT2, 6);
   });
 
@@ -104,7 +105,8 @@ describe("roads", () => {
     const m = mesh((m) => addRoad(m, road([0, 0, 100, 0, 0, 1], 10)));
     for (let i = 0; i < m.positions.length / 3; i++) {
       const [x, , z] = vertex(m.positions, i);
-      const nearest = Math.min(Math.hypot(x, z), Math.hypot(x - 100, z), Math.hypot(x, z + 1));
+      // distance to the centre line, in map axes (east = x, north = -z)
+      const nearest = Math.min(toSegment(x, -z, 0, 0, 100, 0), toSegment(x, -z, 100, 0, 0, 1));
       expect(nearest).toBeLessThanOrEqual(5 * MITER_LIMIT + 1e-4); // float32 positions
     }
   });
@@ -112,6 +114,19 @@ describe("roads", () => {
   it("survives a road that doubles straight back", () => {
     const m = mesh((m) => addRoad(m, road([0, 0, 100, 0, 0, 0])));
     for (const v of m.positions) expect(Number.isFinite(v)).toBe(true);
+  });
+
+  it("splits long segments so the road can follow the ground", () => {
+    expect(densify([[0, 0], [50, 0]], ROAD_STEP)).toEqual([[0, 0], [50 / 3, 0], [100 / 3, 0], [50, 0]]);
+    expect(densify([[0, 0], [10, 0]], ROAD_STEP)).toEqual([[0, 0], [10, 0]]);
+    expect(densify([[0, 0], [0, 0]], ROAD_STEP)).toEqual([[0, 0], [0, 0]]);
+    const slope = (e: number) => e * 0.1; // 10% grade going east
+    const m = mesh((m) => addRoad(m, road([0, 0, 100, 0], 6), slope));
+    for (let i = 0; i < m.positions.length / 3; i++) {
+      const [x, y] = vertex(m.positions, i);
+      expect(y - slope(x)).toBeGreaterThan(0.1); // just above the ground everywhere, not cutting into it
+      expect(y - slope(x)).toBeLessThan(0.3);
+    }
   });
 
   it("draws bigger roads above smaller ones", () => {
@@ -122,15 +137,13 @@ describe("roads", () => {
   });
 });
 
-describe("areas", () => {
-  it("triangulates a concave area flat, facing up, just above the ground", () => {
-    const m = mesh((m) => addArea(m, { id: 1, kind: "water", outline: L_SHAPE }));
-    const ts = triangles(m);
-    expect(ts.reduce((s, t) => s + area(t), 0)).toBeCloseTo(300, 6);
-    for (const t of ts) {
-      expect(t.face[1]).toBeGreaterThan(0);
-      for (const c of t.corners) expect(c[1]).toBeGreaterThan(0);
-    }
+describe("buildings on a slope", () => {
+  it("stand on the lowest corner, roof at that plus their height", () => {
+    const slope = (e: number) => 500 + e; // 1 m up per metre east
+    const m = mesh((m) => addBuilding(m, building(SQUARE, 12), slope));
+    const ys = Array.from({ length: m.positions.length / 3 }, (_, i) => vertex(m.positions, i)[1]);
+    expect(Math.min(...ys)).toBe(500);
+    expect(Math.max(...ys)).toBe(512);
   });
 });
 
@@ -149,21 +162,39 @@ describe("tiles", () => {
     expect(tileKey([TILE_SIZE - 0.1, 0])).toBe("0,0");
     expect(tileKey([TILE_SIZE, 0])).toBe("1,0");
     expect(tileKey([-0.1, -0.1])).toBe("-1,-1");
-    expect(buildTiles(city).map((t) => t.key)).toEqual(["-1,-1", "-2,0", "0,0", "1,1"]);
+    expect(buildTiles(city).map((t) => t.key)).toEqual(["-2,0", "0,0", "1,1"]);
   });
 
   it("merges a tile's features into one mesh per layer and keeps every feature", () => {
     const tiles = buildTiles(city);
     const byKey = Object.fromEntries(tiles.map((t) => [t.key, t]));
     expect(byKey["0,0"]?.buildings.indices.length).toBe(30);
-    expect(byKey["0,0"]?.roads.indices.length).toBe(6);
-    expect(byKey["-1,-1"]?.areas.indices.length).toBe(3);
+    expect(byKey["0,0"]?.roads.indices.length).toBe(18); // 50 m in three pieces
     expect(byKey["1,1"]?.centre).toEqual([750, 750]);
-    const triangleCount = tiles.reduce((s, t) => s + t.buildings.indices.length + t.roads.indices.length + t.areas.indices.length, 0) / 3;
-    expect(triangleCount).toBe(10 + 2 + 2 + (3 * 2 + 1) + 1);
+    const triangleCount = tiles.reduce((s, t) => s + t.buildings.indices.length + t.roads.indices.length + t.ground.indices.length, 0) / 3;
+    expect(triangleCount).toBe(10 + 6 + 6 + (3 * 2 + 1));
+  });
+
+  it("has no ground without terrain, and every tile the terrain covers gets ground with the areas painted on", () => {
+    expect(buildTiles(city).every((t) => t.ground.indices.length === 0)).toBe(true);
+    const flat = { version: 1 as const, attribution: "t", spacing: 100, west: -1000, south: -1000, cols: 21, rows: 21, base: 600, heights: new Array(441).fill(0) };
+    const tiles = buildTiles(city, flat);
+    expect(tiles.map((t) => t.key).sort()).toEqual(
+      ["-2,-2", "-2,-1", "-2,0", "-2,1", "-1,-2", "-1,-1", "-1,0", "-1,1", "0,-2", "0,-1", "0,0", "0,1", "1,-2", "1,-1", "1,0", "1,1", "2,-2", "2,-1", "2,0", "2,1", "-2,2", "-1,2", "0,2", "1,2", "2,2"].sort(),
+    );
+    for (const t of tiles) if (!t.key.includes("2")) expect(t.ground.indices.length).toBeGreaterThan(0);
+    // buildings and roads stand on the terrain now
+    const zeroZero = tiles.find((t) => t.key === "0,0");
+    expect(Math.min(...Array.from(zeroZero?.buildings.positions ?? []).filter((_, i) => i % 3 === 1))).toBe(600);
   });
 
   it("uses 16-bit indices for small tiles", () => {
-    expect(buildTiles(city)[0]?.areas.indices).toBeInstanceOf(Uint16Array);
+    expect(buildTiles(city)[0]?.buildings.indices).toBeInstanceOf(Uint16Array);
   });
 });
+
+function toSegment(e: number, n: number, ae: number, an: number, be: number, bn: number): number {
+  const [de, dn] = [be - ae, bn - an];
+  const t = Math.min(1, Math.max(0, ((e - ae) * de + (n - an) * dn) / (de * de + dn * dn)));
+  return Math.hypot(e - (ae + t * de), n - (an + t * dn));
+}

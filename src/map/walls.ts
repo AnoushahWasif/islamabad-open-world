@@ -1,0 +1,58 @@
+// Building walls as line segments in a grid, so the car only checks the few walls near it instead
+// of all ~26k on every physics step.
+
+import type { Building } from "./schema.ts";
+
+export const CELL = 50; // metres
+
+export type Walls = {
+  cell: number;
+  /** ae, an, be, bn for each segment; outlines are counter-clockwise, so outside is on the right. */
+  segments: Float64Array;
+  cells: Map<string, number[]>;
+};
+
+const key = (ix: number, iy: number) => `${ix},${iy}`;
+
+export function buildWalls(buildings: Building[], cell = CELL): Walls {
+  const flat: number[] = [];
+  const cells = new Map<string, number[]>();
+  for (const b of buildings) {
+    const o = b.outline;
+    const count = o.length / 2;
+    for (let i = 0; i < count; i++) {
+      const j = (i + 1) % count;
+      const [ae, an, be, bn] = [o[2 * i] ?? 0, o[2 * i + 1] ?? 0, o[2 * j] ?? 0, o[2 * j + 1] ?? 0];
+      if (ae === be && an === bn) continue;
+      const index = flat.length / 4;
+      flat.push(ae, an, be, bn);
+      // A segment goes into every cell its bounding box touches.
+      for (let ix = Math.floor(Math.min(ae, be) / cell); ix <= Math.floor(Math.max(ae, be) / cell); ix++) {
+        for (let iy = Math.floor(Math.min(an, bn) / cell); iy <= Math.floor(Math.max(an, bn) / cell); iy++) {
+          const k = key(ix, iy);
+          const list = cells.get(k);
+          if (list) list.push(index);
+          else cells.set(k, [index]);
+        }
+      }
+    }
+  }
+  return { cell, segments: Float64Array.from(flat), cells };
+}
+
+/** Indexes of the segments that might be within `radius` of the point (each listed once). */
+export function wallsNear(w: Walls, east: number, north: number, radius: number): number[] {
+  const found = new Set<number>();
+  for (let ix = Math.floor((east - radius) / w.cell); ix <= Math.floor((east + radius) / w.cell); ix++) {
+    for (let iy = Math.floor((north - radius) / w.cell); iy <= Math.floor((north + radius) / w.cell); iy++) {
+      for (const i of w.cells.get(key(ix, iy)) ?? []) found.add(i);
+    }
+  }
+  return [...found];
+}
+
+/** The segment's four numbers, for code that reads them one at a time. */
+export function segment(w: Walls, i: number): [number, number, number, number] {
+  const s = w.segments;
+  return [s[4 * i] ?? 0, s[4 * i + 1] ?? 0, s[4 * i + 2] ?? 0, s[4 * i + 3] ?? 0];
+}

@@ -20,6 +20,7 @@ import {
 
 import type { Car } from "../car/car.ts";
 import type { View } from "../car/chase.ts";
+import type { Device } from "../ui/measure.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
 import type { Bounds } from "./fly.ts";
 import { FOV, verticalFov } from "./fov.ts";
@@ -57,6 +58,7 @@ function carModel(): Group {
 export type World = {
   render(view: View, car: Car | undefined): { drawCalls: number; triangles: number; tiles: number };
   resize(): void;
+  device(): Device;
 };
 
 export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds): World {
@@ -122,6 +124,17 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       }
       renderer.render(scene, camera);
       return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, tiles: shown };
+    },
+    device() {
+      const gl = renderer.getContext();
+      const debug = gl.getExtension("WEBGL_debug_renderer_info");
+      const gpu = debug ? gl.getParameter(debug.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER);
+      return {
+        gpu: typeof gpu === "string" ? gpu : "unknown GPU",
+        width: canvas.clientWidth,
+        height: canvas.clientHeight,
+        pixelRatio: renderer.getPixelRatio(),
+      };
     },
     resize() {
       const w = canvas.clientWidth;

@@ -1,4 +1,4 @@
-import { runSteps } from "./car/car.ts";
+import { runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
 import { BOX } from "./map/area.ts";
@@ -11,7 +11,7 @@ import { formatSummary, Recorder } from "./ui/measure.ts";
 import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
-import { buildTiles } from "./world/geometry.ts";
+import { buildTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
 import { createWorld } from "./world/scene.ts";
 
@@ -46,7 +46,7 @@ async function start(app: HTMLElement): Promise<void> {
   app.prepend(canvas);
   const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base);
   const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
-  const track = { walls: buildWalls(city.buildings), bounds };
+  const track = { walls: buildWalls(city.buildings), bounds, ground };
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();
@@ -97,7 +97,10 @@ async function start(app: HTMLElement): Promise<void> {
       cameraYaw = followYaw(cameraYaw, car.yaw, dt);
       view = chaseView(car, cameraYaw, track.walls, ground);
     }
-    const stats = world.render(view, car, ground(car.east, car.north));
+    const tilt = slope(ground, car.east, car.north, car.yaw);
+    // Roads sit a little above the drawn ground (see ROAD_Y), so the car rides at road level.
+    const pose = { up: ground(car.east, car.north) + ROAD_Y.track, pitch: Math.atan(tilt.grade), roll: Math.atan(tilt.side) };
+    const stats = world.render(view, car, pose);
     fps = smoothFps(fps, dt);
     const summary = recorder.add({ dt, ...stats });
     if (summary) result = formatSummary(summary, world.device());

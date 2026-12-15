@@ -96,8 +96,9 @@ describe("roads", () => {
   it("keeps the full width through a right-angle bend", () => {
     const m = mesh((m) => addRoad(m, road([0, 0, 100, 0, 100, 100], 10)));
     // the corner vertices sit on the mitre, sqrt(2) half-widths from the centre line's corner; the
-    // 100 m leg is split into 20 m pieces, so the corner is the 6th point
-    const corner = [vertex(m.positions, 10), vertex(m.positions, 11)];
+    // 100 m leg is split into pieces, so find the point closest to the corner
+    const at = Math.ceil(100 / ROAD_STEP) * 2;
+    const corner = [vertex(m.positions, at), vertex(m.positions, at + 1)];
     for (const c of corner) expect(Math.hypot(c[0] - 100, c[2] - 0)).toBeCloseTo(5 * Math.SQRT2, 6);
   });
 
@@ -117,15 +118,16 @@ describe("roads", () => {
   });
 
   it("splits long segments so the road can follow the ground", () => {
-    expect(densify([[0, 0], [50, 0]], ROAD_STEP)).toEqual([[0, 0], [50 / 3, 0], [100 / 3, 0], [50, 0]]);
-    expect(densify([[0, 0], [10, 0]], ROAD_STEP)).toEqual([[0, 0], [10, 0]]);
+    expect(densify([[0, 0], [50, 0]], 20)).toEqual([[0, 0], [50 / 3, 0], [100 / 3, 0], [50, 0]]);
+    expect(densify([[0, 0], [10, 0]], 20)).toEqual([[0, 0], [10, 0]]);
+    expect(densify([[0, 0], [100, 0]], ROAD_STEP).length).toBe(Math.ceil(100 / ROAD_STEP) + 1);
     expect(densify([[0, 0], [0, 0]], ROAD_STEP)).toEqual([[0, 0], [0, 0]]);
     const slope = (e: number) => e * 0.1; // 10% grade going east
     const m = mesh((m) => addRoad(m, road([0, 0, 100, 0], 6), slope));
     for (let i = 0; i < m.positions.length / 3; i++) {
       const [x, y] = vertex(m.positions, i);
-      expect(y - slope(x)).toBeGreaterThan(0.1); // just above the ground everywhere, not cutting into it
-      expect(y - slope(x)).toBeLessThan(0.3);
+      expect(y - slope(x)).toBeGreaterThan(0.3); // just above the ground everywhere, not cutting into it
+      expect(y - slope(x)).toBeLessThan(0.45);
     }
   });
 
@@ -169,10 +171,10 @@ describe("tiles", () => {
     const tiles = buildTiles(city);
     const byKey = Object.fromEntries(tiles.map((t) => [t.key, t]));
     expect(byKey["0,0"]?.buildings.indices.length).toBe(30);
-    expect(byKey["0,0"]?.roads.indices.length).toBe(18); // 50 m in three pieces
+    expect(byKey["0,0"]?.roads.indices.length).toBe(Math.ceil(50 / ROAD_STEP) * 6); // 50 m in pieces
     expect(byKey["1,1"]?.centre).toEqual([750, 750]);
     const triangleCount = tiles.reduce((s, t) => s + t.buildings.indices.length + t.roads.indices.length + t.ground.indices.length, 0) / 3;
-    expect(triangleCount).toBe(10 + 6 + 6 + (3 * 2 + 1));
+    expect(triangleCount).toBe(10 + 2 * Math.ceil(50 / ROAD_STEP) * 2 + (3 * 2 + 1));
   });
 
   it("has no ground without terrain, and every tile the terrain covers gets ground with the areas painted on", () => {

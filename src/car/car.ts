@@ -8,7 +8,8 @@ import { pushOut } from "./collide.ts";
 /** Heading as in the fly camera: 0 is north, increasing to the east. Speed is negative in reverse. */
 export type Car = { east: number; north: number; yaw: number; speed: number; steer: number };
 export type CarInput = { throttle: number; steer: number; handbrake: boolean };
-export type Track = { walls: Walls; bounds: Bounds };
+/** `ground` is the drawn ground height at a map point; without it the track is flat. */
+export type Track = { walls: Walls; bounds: Bounds; ground?: (east: number, north: number) => number };
 
 export const DT = 1 / 60;
 export const MAX_SPEED = 33; // m/s, about 120 km/h
@@ -27,6 +28,20 @@ export const HEAD_ON = 0.8; // hits more direct than this bounce back instead of
 export const BOUNCE = 0.25;
 export const DRY = 1;
 export const RAIN = 0.6;
+export const GRAVITY = 9.81; // m/s²
+const PROBE = 1.5; // m ahead/behind and to each side where the slope is read
+
+/** The ground's slope under the car: `grade` rises along the heading (0.1 = 10% uphill), `side`
+ * rises to the car's right. */
+export function slope(ground: (east: number, north: number) => number, east: number, north: number, yaw: number): { grade: number; side: number } {
+  const [he, hn] = [Math.sin(yaw), Math.cos(yaw)];
+  const [re, rn] = [Math.cos(yaw), -Math.sin(yaw)];
+  const ahead = ground(east + he * PROBE, north + hn * PROBE);
+  const behind = ground(east - he * PROBE, north - hn * PROBE);
+  const right = ground(east + re * PROBE, north + rn * PROBE);
+  const left = ground(east - re * PROBE, north - rn * PROBE);
+  return { grade: (ahead - behind) / (2 * PROBE), side: (right - left) / (2 * PROBE) };
+}
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 const finite = (v: number) => (Number.isFinite(v) ? v : 0);
@@ -38,6 +53,12 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function stepCar(car: Car, input: CarInput, track: Track, grip = DRY): Car {
   const throttle = clamp(finite(input.throttle), -1, 1);
   let speed = clamp(car.speed, -MAX_REVERSE, MAX_SPEED);
+  // Gravity along the slope comes first, so rolling resistance and brakes below can absorb it: a
+  // car left on an ordinary slope stays put instead of creeping.
+  if (track.ground) {
+    const { grade } = slope(track.ground, car.east, car.north, car.yaw);
+    if (Number.isFinite(grade)) speed -= GRAVITY * (grade / Math.hypot(1, grade)) * DT;
+  }
 
   if (input.handbrake) speed = approach(speed, 0, HANDBRAKE * grip * DT);
   else if (throttle * speed < 0) speed = approach(speed, 0, BRAKE * grip * Math.abs(throttle) * DT);

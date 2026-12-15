@@ -55,9 +55,11 @@ function carModel(): Group {
   return car;
 }
 
+export type CarPose = { up: number; pitch: number; roll: number };
+
 export type World = {
-  /** `carUp` is the ground height under the car. */
-  render(view: View, car: Car | undefined, carUp: number): { drawCalls: number; triangles: number; tiles: number };
+  /** `pose` is the ground height under the car and its tilt there. */
+  render(view: View, car: Car | undefined, pose: CarPose): { drawCalls: number; triangles: number; tiles: number };
   resize(): void;
   device(): Device;
 };
@@ -113,14 +115,15 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   scene.add(carMesh);
 
   return {
-    render(view, car, carUp) {
+    render(view, car, pose) {
       const [e, n, up] = view.eye;
       camera.position.set(e, up, -n);
       camera.lookAt(view.target[0], view.target[2], -view.target[1]);
       carMesh.visible = car !== undefined;
       if (car) {
-        carMesh.position.set(car.east, carUp, -car.north);
-        carMesh.rotation.y = -car.yaw;
+        carMesh.position.set(car.east, pose.up, -car.north);
+        // turn to the heading first, then nose up/down, then lean: positive roll lifts the right side
+        carMesh.rotation.set(pose.pitch, -car.yaw, pose.roll, "YXZ");
       }
       let shown = 0;
       for (const p of placed) {

@@ -4,9 +4,9 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** day 5 of 12: drive round central Islamabad with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** day 6 of 12: drive round central Islamabad and up into the Margalla Hills, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-![The car on Jinnah Avenue in Blue Area, seen from the chase camera](docs/screenshots/day4-drive.png)
+![The Margalla Hills from the free camera: green ridges rising out of the haze, with the buildings at Daman-e-Koh on top](docs/screenshots/day6-hills.png)
 
 ## What it does so far
 
@@ -25,6 +25,9 @@ The corner shows speed, frames per second, draw calls, triangles and tiles drawn
 - **The car is an arcade model** written for this game, not a physics engine. It runs at a fixed 60 steps a second, so it drives the same at any frame rate. Top speed is 33 m/s (about 120 km/h), reached in under 5 s, and braking from there takes about 30 m. Steering tightens less at speed, and a grip setting for rain (60% of dry) is already in place for the weather on day 9.
 - **Buildings are solid.** A glancing hit slides the car along the wall and a head-on hit bounces it back. The tests drive into walls at top speed from five angles, plus a 20 cm wall and a gap narrower than the car, and it never gets through.
 - **The chase camera** swings round after the car with a short lag, and comes in front of a building rather than going inside it.
+- **The ground has real heights**, from the Copernicus GLO-30 elevation model: 507 m at the lowest point of the map, 1,054 m on the Margalla ridge. Daman-e-Koh comes out at 730 m, against a published 731 m. Roads follow the ground and buildings stand on it.
+- **Hills matter to the car.** Gravity slows a climb and speeds a descent, and a car left on an ordinary slope stays put. The car tilts with the ground.
+- **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
 - Everything is flat-coloured geometry built in code. There are no textures or downloaded models.
@@ -33,15 +36,20 @@ Measured on 15 December 2026:
 
 | | |
 |---|---|
-| Whole city | 214 tiles, 108,979 triangles; built in 99 ms after a 41 ms check (laptop, Node) |
-| Driving round Blue Area | 22 to 30 draw calls, up to 12.8k triangles, 16 to 19 tiles (budget: 150 draws, 300k triangles) |
+| Whole city | 288 tiles, 435k triangles (ground 144k, roads 222k, buildings 69k); built in about 1.2 s (laptop, Node) |
+| Driving round Blue Area | 27 to 30 draw calls, 22k to 26k triangles, 17 tiles (budget: 150 draws, 300k triangles) |
+| Over the hills | 17 to 21 draw calls, 8k to 14k triangles |
 | Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
-| Download | JS 142 KB gzipped (budget 400 KB), map 346 KB gzipped (budget 3 MB) |
+| Download | JS 145 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 The phone number is still to come: it's measured on a real phone on day 5.
 
 Limits right now:
-- **The ground is flat.** The Margalla Hills arrive with the terrain on day 6, and bridges lie flat on the road below them until then.
+- **Bridges and flyovers lie on the ground** under them, and the road below runs through them.
+- **The terrain stops at the map's edge.** The box cuts through the lower Margallas, so the higher peaks (1,200 to 1,600 m) aren't in it, and past the edge the ground drops to a flat plain.
+- **Parks have stair-step edges.** They're painted onto a 30 m ground grid; finer looked better but doubled the time to build the city.
+- **Some bumps came out with the buildings.** GLO-30 measures the surface, buildings and trees included. A filter removes anything narrower than about 140 m, which takes out tower blocks but also shaves small knolls.
+- **Off the road the car rides about 35 cm high.** Roads sit that far above the drawn ground so the ground never shows through them on hills, and the car rides at road level everywhere.
 - **Fog hides everything past 800 m.** That's the price of the draw-call budget; landmarks further away can't be seen yet.
 - **No touch controls yet.** A finger drag on a phone looks around but can't drive.
 - **The car collides as a circle** with a 1.2 m radius. Its sides stop 0.3 m short of a wall, but its nose goes about 0.9 m into one before it stops.
@@ -81,6 +89,21 @@ node scripts/fetch-osm.ts pin   # record the new SHA-256
 node scripts/build-map.ts       # refuses an extract that doesn't match its pin
 ```
 
+## Terrain data
+
+The heights come from one tile of the Copernicus GLO-30 elevation model (N33 E073, 42.7 MB), downloaded from the public AWS Open Data copy and pinned by SHA-256 in `config/terrain.sha256`. `scripts/build-terrain.ts` crops it to the map, filters out buildings and trees, and resamples it to a 248 x 279 grid at 30 m in `public/map/terrain.json` (295 KB, 81 KB gzipped). Numbers come from `reports/terrain-stats.json`.
+
+produced using Copernicus WorldDEM-30 © DLR e.V. 2010-2014 and © Airbus Defence and Space GmbH 2014-2018 provided under COPERNICUS by the European Union and ESA; all rights reserved. The organisations in charge of the Copernicus programme by law or by delegation do not incur any liability for any use of the Copernicus WorldDEM-30. This game is not endorsed by them.
+
+To refresh it:
+
+```bash
+node scripts/fetch-terrain.ts       # download to data/raw/ (git-ignored), 42.7 MB
+rm config/terrain.sha256            # only if you mean to replace the pinned tile
+node scripts/fetch-terrain.ts pin   # record the new SHA-256
+node scripts/build-terrain.ts       # refuses a tile that doesn't match its pin
+```
+
 ## Quick start
 
 ```bash
@@ -92,4 +115,4 @@ npm run lint
 
 ## License
 
-Code: MIT (see [LICENSE](LICENSE)). Map data © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/); the derived map file in `public/map/` is under the ODbL too (see [public/map/LICENSE.md](public/map/LICENSE.md)).
+Code: MIT (see [LICENSE](LICENSE)). Map data © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/); the derived map file in `public/map/` is under the ODbL too. The terrain file is adapted from Copernicus GLO-30 under its licence, with the notices above (see [public/map/LICENSE.md](public/map/LICENSE.md)).

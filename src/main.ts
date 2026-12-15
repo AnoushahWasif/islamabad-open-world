@@ -7,6 +7,7 @@ import { project } from "./map/projection.ts";
 import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
+import { formatSummary, Recorder } from "./ui/measure.ts";
 import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, stepFly, type Bounds } from "./world/fly.ts";
@@ -44,8 +45,17 @@ async function start(app: HTMLElement): Promise<void> {
   window.addEventListener("resize", () => world.resize());
   status.remove();
 
-  const overlay = document.createElement("p");
+  // Tapping the stats starts a 20 s measurement; tapping the result goes back to live stats.
+  const overlay = document.createElement("button");
+  overlay.type = "button";
   overlay.className = "overlay";
+  overlay.title = "Tap to measure for 20 seconds";
+  const recorder = new Recorder();
+  let result: string | undefined;
+  overlay.addEventListener("click", () => {
+    if (result !== undefined) result = undefined;
+    else recorder.start(); // a tap while measuring starts over
+  });
   const hint = document.createElement("p");
   hint.className = "hint";
   hint.textContent = "W/S or arrows: drive and brake · A/D: steer · Space: handbrake · F: free camera";
@@ -82,7 +92,11 @@ async function start(app: HTMLElement): Promise<void> {
     }
     const stats = world.render(view, car);
     fps = smoothFps(fps, dt);
-    overlay.textContent = `${formatSpeed(car.speed)} · ${formatStats({ fps, ...stats })}`;
+    const summary = recorder.add({ dt, ...stats });
+    if (summary) result = formatSummary(summary, world.device());
+    if (result !== undefined) overlay.textContent = result;
+    else if (recorder.active) overlay.textContent = `Measuring, keep driving: ${Math.ceil(recorder.remaining)} s left`;
+    else overlay.textContent = `${formatSpeed(car.speed)} · ${formatStats({ fps, ...stats })}`;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

@@ -8,6 +8,7 @@ import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
+import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles } from "./world/geometry.ts";
 import { createWorld } from "./world/scene.ts";
@@ -51,6 +52,7 @@ async function start(app: HTMLElement): Promise<void> {
   app.append(overlay, hint);
 
   const input = listen(canvas);
+  const pads = addTouchPads(app);
   let car = spawn(city, START);
   let carry = 0;
   let cameraYaw = car.yaw;
@@ -62,7 +64,8 @@ async function start(app: HTMLElement): Promise<void> {
   const frame = (now: number) => {
     const dt = (now - last) / 1000;
     last = now;
-    const controls = input.read();
+    const touch = pads.read();
+    const controls = combine(input.read(), touch.drive, touch.switchCamera);
     if (controls.switchCamera) {
       free = !free;
       if (free) fly = flyFrom(view);

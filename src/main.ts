@@ -4,7 +4,6 @@ import { spawn } from "./car/spawn.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
-import { heightAt } from "./map/terrain.ts";
 import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
@@ -13,6 +12,7 @@ import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles } from "./world/geometry.ts";
+import { meshHeightAt } from "./world/ground.ts";
 import { createWorld } from "./world/scene.ts";
 
 // The car starts on the stretch of Jinnah Avenue nearest this point in Blue Area.
@@ -45,7 +45,7 @@ async function start(app: HTMLElement): Promise<void> {
   const canvas = document.createElement("canvas");
   app.prepend(canvas);
   const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base);
-  const ground = (e: number, n: number) => heightAt(terrain, e, n);
+  const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
   const track = { walls: buildWalls(city.buildings), bounds };
   world.resize();
   window.addEventListener("resize", () => world.resize());

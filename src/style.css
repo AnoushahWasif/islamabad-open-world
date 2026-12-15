@@ -19,6 +19,7 @@ canvas {
 
 .status,
 .overlay,
+.hint,
 .credits {
   position: fixed;
   margin: 0;
@@ -53,4 +54,10 @@ canvas {
 
 .credits a {
   color: inherit;
+}
+
+.hint {
+  top: 36px;
+  left: 8px;
+  font-size: 12px;
 }

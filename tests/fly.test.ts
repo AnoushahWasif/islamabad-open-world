@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 
 import { tileInView, VIEW_DISTANCE } from "../src/world/culling.ts";
-import { FAST, MAX_PITCH, MAX_UP, MIN_UP, SPEED, stepFly, type Fly, type FlyInput } from "../src/world/fly.ts";
+import { FAST, flyFrom, flyView, MAX_PITCH, MAX_UP, MIN_UP, SPEED, stepFly, type Fly, type FlyInput } from "../src/world/fly.ts";
 import { TILE_SIZE } from "../src/world/geometry.ts";
-import { formatStats, smoothFps } from "../src/ui/overlay.ts";
+import { formatSpeed, formatStats, smoothFps } from "../src/ui/overlay.ts";
 
 const bounds = { west: -1000, east: 1000, south: -1000, north: 1000 };
 const still: FlyInput = { forward: 0, right: 0, rise: 0, fast: false, lookX: 0, lookY: 0 };
@@ -74,5 +74,35 @@ describe("overlay", () => {
     expect(smoothFps(60, 1 / 30)).toBeCloseTo(57);
     expect(smoothFps(60, 0)).toBe(60);
     expect(smoothFps(60, Number.NaN)).toBe(60);
+  });
+});
+
+describe("flyView and flyFrom", () => {
+  it("looks along the free camera's heading and pitch", () => {
+    const v = flyView({ east: 1, north: 2, up: 50, yaw: Math.PI / 2, pitch: 0 });
+    expect(v.eye).toEqual([1, 2, 50]);
+    expect(v.target[0]).toBeCloseTo(2);
+    expect(v.target[1]).toBeCloseTo(2);
+    expect(v.target[2]).toBeCloseTo(50);
+  });
+
+  it("starts the free camera where a view is, looking the same way", () => {
+    const s: Fly = { east: 30, north: -40, up: 12, yaw: -2.5, pitch: -0.3 };
+    const back = flyFrom(flyView(s));
+    for (const k of ["east", "north", "up", "yaw", "pitch"] as const) expect(back[k]).toBeCloseTo(s[k]);
+  });
+
+  it("keeps a view from below ground or straight down inside the free camera's limits", () => {
+    const f = flyFrom({ eye: [0, 0, -5], target: [0, 0, -10] });
+    expect(f.up).toBe(MIN_UP);
+    expect(f.pitch).toBe(-MAX_PITCH);
+  });
+});
+
+describe("formatSpeed", () => {
+  it("shows km/h, positive in reverse, and 0 for nonsense", () => {
+    expect(formatSpeed(10)).toBe("36 km/h");
+    expect(formatSpeed(-5)).toBe("18 km/h");
+    expect(formatSpeed(Number.NaN)).toBe("0 km/h");
   });
 });

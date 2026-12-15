@@ -14,3 +14,9 @@ export function smoothFps(previous: number, dt: number): number {
   const now = 1 / dt;
   return previous > 0 ? previous * 0.9 + now * 0.1 : now;
 }
+
+/** Speed for the driver, always positive (reversing shows as a speed too). */
+export function formatSpeed(metresPerSecond: number): string {
+  const kmh = Number.isFinite(metresPerSecond) ? Math.round(Math.abs(metresPerSecond) * 3.6) : 0;
+  return `${kmh} km/h`;
+}

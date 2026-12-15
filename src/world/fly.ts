@@ -1,5 +1,7 @@
-// A free camera for looking around the city before there's a car. Pure state in, state out, so
-// it can be tested without a browser.
+// The free camera (F in the game) for looking around the city. Pure state in, state out, so it
+// can be tested without a browser.
+
+import type { View } from "../car/chase.ts";
 
 export type Fly = { east: number; north: number; up: number; yaw: number; pitch: number };
 export type FlyInput = { forward: number; right: number; rise: number; fast: boolean; lookX: number; lookY: number };
@@ -29,5 +31,26 @@ export function stepFly(s: Fly, input: FlyInput, dt: number, bounds: Bounds): Fl
     up: clamp(s.up + clamp(input.rise, -1, 1) * step, MIN_UP, MAX_UP),
     yaw,
     pitch,
+  };
+}
+
+/** What the free camera sees, in the same form as the chase camera. */
+export function flyView(s: Fly): View {
+  const c = Math.cos(s.pitch);
+  return {
+    eye: [s.east, s.north, s.up],
+    target: [s.east + Math.sin(s.yaw) * c, s.north + Math.cos(s.yaw) * c, s.up + Math.sin(s.pitch)],
+  };
+}
+
+/** A free camera starting where a view is, looking the same way. */
+export function flyFrom(v: View): Fly {
+  const [de, dn, du] = [v.target[0] - v.eye[0], v.target[1] - v.eye[1], v.target[2] - v.eye[2]];
+  return {
+    east: v.eye[0],
+    north: v.eye[1],
+    up: clamp(v.eye[2], MIN_UP, MAX_UP),
+    yaw: Math.atan2(de, dn),
+    pitch: clamp(Math.atan2(du, Math.hypot(de, dn)), -MAX_PITCH, MAX_PITCH),
   };
 }

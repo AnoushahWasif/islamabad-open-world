@@ -1,12 +1,14 @@
-// three.js wiring: renderer, lights, ground and the tile meshes. The logic worth testing (what's
-// drawn, how the camera moves) lives in culling.ts and fly.ts; this file only connects it.
+// three.js wiring: renderer, lights, ground, the tile meshes and the car. The logic worth testing
+// (what's drawn, how the car and cameras move) lives elsewhere; this file only connects it.
 
 import {
+  BoxGeometry,
   BufferAttribute,
   BufferGeometry,
   Color,
   DirectionalLight,
   Fog,
+  Group,
   HemisphereLight,
   Mesh,
   MeshLambertMaterial,
@@ -16,8 +18,10 @@ import {
   WebGLRenderer,
 } from "three";
 
+import type { Car } from "../car/car.ts";
+import type { View } from "../car/chase.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
-import type { Bounds, Fly } from "./fly.ts";
+import type { Bounds } from "./fly.ts";
 import type { Tile } from "./geometry.ts";
 import type { MeshData } from "./mesh.ts";
 import { GROUND } from "./palette.ts";
@@ -34,8 +38,23 @@ function geometry(m: MeshData): BufferGeometry {
   return g;
 }
 
+/** A plain car built from boxes, nose towards -z (north) so turning it by -yaw points it along yaw. */
+function carModel(): Group {
+  const car = new Group();
+  const part = (w: number, h: number, l: number, y: number, z: number, colour: number) => {
+    const m = new Mesh(new BoxGeometry(w, h, l), new MeshLambertMaterial({ color: colour }));
+    m.position.set(0, y, z);
+    car.add(m);
+  };
+  part(1.8, 0.7, 4.2, 0.55, 0, 0x2f7d6d); // body
+  part(1.6, 0.55, 2.1, 1.17, 0.3, 0x24323a); // cabin, set back
+  part(1.9, 0.5, 0.5, 0.35, -1.45, 0x1b1b1b); // front wheels
+  part(1.9, 0.5, 0.5, 0.35, 1.35, 0x1b1b1b); // rear wheels
+  return car;
+}
+
 export type World = {
-  render(fly: Fly): { drawCalls: number; triangles: number; tiles: number };
+  render(view: View, car: Car | undefined): { drawCalls: number; triangles: number; tiles: number };
   resize(): void;
 };
 
@@ -81,19 +100,22 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   });
 
   const camera = new PerspectiveCamera(60, 1, 0.5, VIEW_DISTANCE + 200);
+  const carMesh = carModel();
+  scene.add(carMesh);
 
   return {
-    render(fly) {
-      camera.position.set(fly.east, fly.up, -fly.north);
-      const c = Math.cos(fly.pitch);
-      camera.lookAt(
-        fly.east + Math.sin(fly.yaw) * c,
-        fly.up + Math.sin(fly.pitch),
-        -(fly.north + Math.cos(fly.yaw) * c),
-      );
+    render(view, car) {
+      const [e, n, up] = view.eye;
+      camera.position.set(e, up, -n);
+      camera.lookAt(view.target[0], view.target[2], -view.target[1]);
+      carMesh.visible = car !== undefined;
+      if (car) {
+        carMesh.position.set(car.east, 0, -car.north);
+        carMesh.rotation.y = -car.yaw;
+      }
       let shown = 0;
       for (const p of placed) {
-        const visible = tileInView([fly.east, fly.north], p.centre);
+        const visible = tileInView([e, n], p.centre);
         if (visible) shown++;
         for (const m of p.meshes) m.visible = visible;
       }

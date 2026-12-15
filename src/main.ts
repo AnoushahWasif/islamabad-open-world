@@ -1,15 +1,19 @@
+import { runSteps } from "./car/car.ts";
+import { chaseView, followYaw, type View } from "./car/chase.ts";
+import { spawn } from "./car/spawn.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity } from "./map/load.ts";
 import { project } from "./map/projection.ts";
+import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
-import { formatStats, smoothFps } from "./ui/overlay.ts";
-import { stepFly, type Bounds, type Fly } from "./world/fly.ts";
+import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
+import { flyFrom, flyView, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles } from "./world/geometry.ts";
 import { createWorld } from "./world/scene.ts";
 
-// Above Blue Area, looking north-west towards the Margalla Hills.
-const START: Fly = { east: 300, north: -300, up: 120, yaw: -0.9, pitch: -0.25 };
+// The car starts on the stretch of Jinnah Avenue nearest this point in Blue Area.
+const START: [number, number] = [300, -300];
 
 async function start(app: HTMLElement): Promise<void> {
   const status = document.createElement("p");
@@ -34,25 +38,48 @@ async function start(app: HTMLElement): Promise<void> {
   const canvas = document.createElement("canvas");
   app.prepend(canvas);
   const world = createWorld(canvas, buildTiles(city), bounds);
+  const track = { walls: buildWalls(city.buildings), bounds };
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();
 
   const overlay = document.createElement("p");
   overlay.className = "overlay";
-  app.append(overlay);
+  const hint = document.createElement("p");
+  hint.className = "hint";
+  hint.textContent = "W/S or arrows: drive and brake · A/D: steer · Space: handbrake · F: free camera";
+  app.append(overlay, hint);
 
   const input = listen(canvas);
-  let fly = START;
+  let car = spawn(city, START);
+  let carry = 0;
+  let cameraYaw = car.yaw;
+  let view: View = chaseView(car, cameraYaw, track.walls);
+  let fly = flyFrom(view);
+  let free = false;
   let fps = 0;
   let last = performance.now();
   const frame = (now: number) => {
     const dt = (now - last) / 1000;
     last = now;
-    fly = stepFly(fly, input.read(), dt, bounds);
-    const stats = world.render(fly);
+    const controls = input.read();
+    if (controls.switchCamera) {
+      free = !free;
+      if (free) fly = flyFrom(view);
+    }
+    // With the free camera on, the keys move the camera and the car rolls to a stop on its own.
+    const driving = free ? { throttle: 0, steer: 0, handbrake: false } : controls;
+    ({ car, carry } = runSteps(car, driving, track, dt, carry));
+    if (free) {
+      fly = stepFly(fly, controls, dt, bounds);
+      view = flyView(fly);
+    } else {
+      cameraYaw = followYaw(cameraYaw, car.yaw, dt);
+      view = chaseView(car, cameraYaw, track.walls);
+    }
+    const stats = world.render(view, car);
     fps = smoothFps(fps, dt);
-    overlay.textContent = formatStats({ fps, ...stats });
+    overlay.textContent = `${formatSpeed(car.speed)} · ${formatStats({ fps, ...stats })}`;
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

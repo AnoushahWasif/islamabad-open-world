@@ -8,7 +8,8 @@ export type View = { eye: [number, number, number]; target: [number, number, num
 
 export const BEHIND = 7; // m
 export const HEIGHT = 3;
-export const LOOK_AT = 1.2; // the point on the car the camera looks at, above the ground
+export const LOOK_AT = 1.2; // height of the point the camera looks at
+export const LOOK_AHEAD = 5; // m in front of the car, so the car sits low in the frame and the road shows
 export const LAG = 5; // per second: how fast the camera catches up with the car's heading
 export const NEAREST = 2; // never closer to the car than this, even against a wall
 const WALL_GAP = 0.3;
@@ -23,14 +24,13 @@ export function followYaw(cameraYaw: number, carYaw: number, dt: number): number
 }
 
 export function chaseView(car: Car, cameraYaw: number, walls: Walls): View {
-  const target: [number, number] = [car.east, car.north];
   let distance = BEHIND;
   const [de, dn] = [-Math.sin(cameraYaw), -Math.cos(cameraYaw)];
-  const hit = firstWall(walls, target, [de, dn], BEHIND);
+  const hit = firstWall(walls, [car.east, car.north], [de, dn], BEHIND);
   if (hit !== undefined) distance = Math.max(NEAREST, hit - WALL_GAP);
   return {
     eye: [car.east + de * distance, car.north + dn * distance, HEIGHT],
-    target: [target[0], target[1], LOOK_AT],
+    target: [car.east - de * LOOK_AHEAD, car.north - dn * LOOK_AHEAD, LOOK_AT],
   };
 }
 

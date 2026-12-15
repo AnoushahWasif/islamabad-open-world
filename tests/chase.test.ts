@@ -1,19 +1,21 @@
 import { describe, expect, it } from "vitest";
 
 import type { Car } from "../src/car/car.ts";
-import { BEHIND, chaseView, followYaw, HEIGHT, LOOK_AT, NEAREST } from "../src/car/chase.ts";
+import { BEHIND, chaseView, followYaw, HEIGHT, LOOK_AHEAD, LOOK_AT, NEAREST } from "../src/car/chase.ts";
 import { buildWalls } from "../src/map/walls.ts";
 
 const car: Car = { east: 10, north: 20, yaw: 0, speed: 0, steer: 0 };
 const open = buildWalls([]);
 
 describe("chaseView", () => {
-  it("sits behind and above the car, looking at it", () => {
+  it("sits behind and above the car, looking just past it", () => {
     const v = chaseView(car, 0, open);
     expect(v.eye[0]).toBeCloseTo(10);
     expect(v.eye[1]).toBeCloseTo(20 - BEHIND);
     expect(v.eye[2]).toBe(HEIGHT);
-    expect(v.target).toEqual([10, 20, LOOK_AT]);
+    expect(v.target[0]).toBeCloseTo(10);
+    expect(v.target[1]).toBeCloseTo(20 + LOOK_AHEAD);
+    expect(v.target[2]).toBe(LOOK_AT);
     const east = chaseView(car, Math.PI / 2, open);
     expect(east.eye[0]).toBeCloseTo(10 - BEHIND); // facing east, the camera is to the west
   });

@@ -61,6 +61,19 @@ canvas {
   color: inherit;
 }
 
+.credits {
+  max-width: min(420px, calc(100vw - 16px));
+}
+
+.credits summary {
+  cursor: pointer;
+}
+
+.credits p {
+  margin: 6px 0 2px;
+  font-size: 11px;
+}
+
 .hint {
   top: 36px;
   left: 8px;

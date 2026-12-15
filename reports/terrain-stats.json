@@ -1,0 +1,13 @@
+{
+  "source": "dem.tif, pixels 54-378 x 863-1171 (324 x 308)",
+  "grid": "248 x 279 at 30 m",
+  "lowestM": 507,
+  "highestM": 1054,
+  "bumpsRemoved": {
+    "meanM": 1.8,
+    "maxM": 69.3
+  },
+  "buildMs": 1726,
+  "bytes": 295171,
+  "gzipBytes": 81261
+}

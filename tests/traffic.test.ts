@@ -179,6 +179,17 @@ describe("driving the lanes", () => {
     expect(t.cars).toHaveLength(0);
   });
 
+  it("keeps a far car the camera can still see, and removes it once it can't", () => {
+    const spots = spotsFor(lanes);
+    const player = { east: 0, north: 100 + DESPAWN + 10 };
+    const looking: Sight = { ...player, yaw: Math.PI, halfAngle: 0.6, distance: 800 }; // south, at the car
+    const t = traffic([car({ s: 100 })]);
+    stepTraffic(t, { lanes, spots, player, sight: looking, cap: 0, dt: 1 / 60 });
+    expect(t.cars).toHaveLength(1);
+    stepTraffic(t, { lanes, spots, player, sight: { ...looking, yaw: 0 }, cap: 0, dt: 1 / 60 });
+    expect(t.cars).toHaveLength(0);
+  });
+
   it("removes cars past DESPAWN from the player", () => {
     const t = traffic([car({ s: 100 })]);
     step(t, { east: 0, north: 100 + DESPAWN + 10 });

@@ -8,7 +8,7 @@ import { pointOn, type Lane } from "./graph.ts";
 
 export const SPAWN_NEAR = 150; // m: closer than this a car would appear right next to the player
 export const SPAWN_FAR = 500;
-export const DESPAWN = 650; // m: past the fog on a clear day
+export const DESPAWN = 650; // m: past this a car is removed, once the camera can't see it
 export const MIN_GAP = 8; // m between a car's centre and the one ahead, standing still
 const TIME_GAP = 1.4; // s of road kept free ahead at speed
 const ACCEL = 2.5; // m/s²
@@ -148,7 +148,8 @@ export function stepTraffic(t: Traffic, input: StepInput): Traffic {
     }
     if (!lane) return;
     const p = pointOn(lane, c.s);
-    if (Math.hypot(p.east - player.east, p.north - player.north) > DESPAWN) return;
+    // never removed where it can be seen: a car driving off in view fades into the fog instead
+    if (Math.hypot(p.east - player.east, p.north - player.north) > DESPAWN && !inView(input.sight, p.east, p.north)) return;
     kept.push(c);
   });
   t.cars = kept;

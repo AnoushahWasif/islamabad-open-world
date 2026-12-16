@@ -252,6 +252,8 @@ describe("stepCar on slopes", () => {
       while (car.speed < 25 && steps++ < 10_000) car = stepCar(car, { ...none, throttle: 1 }, track);
       return steps;
     };
+    // it has to get there at all: a car that never moves would also count as "slower"
+    expect(time(hill(0.1))).toBeLessThan(10_000);
     expect(time(hill(0.1))).toBeGreaterThan(time(open) * 1.1);
     expect(time(hill(-0.1))).toBeLessThan(time(open) * 0.9);
   });
@@ -260,6 +262,19 @@ describe("stepCar on slopes", () => {
     expect(drive(parked, none, 5, hill(0.12))).toEqual(parked);
     expect(drive(parked, { ...none, handbrake: true }, 5, hill(0.2))).toEqual(parked);
     expect(drive(parked, none, 3, hill(0.4)).north).toBeLessThan(-1);
+  });
+
+  it.each([0.035, 0.12, 0.3])("pulls away forwards from a standstill up a %s grade", (grade) => {
+    const car = drive(parked, { ...none, throttle: 1 }, 2, hill(grade));
+    expect(car.speed).toBeGreaterThan(0);
+    expect(car.north).toBeGreaterThan(1);
+  });
+
+  it("still brakes when the pedal is against the way the car is rolling on a slope", () => {
+    const rollingBack = { ...parked, speed: -3 };
+    const braked = drive(rollingBack, { ...none, throttle: 1 }, 0.25, hill(0.05));
+    // braking (18 m/s²) stops it within a quarter second; accelerating (7) alone would not
+    expect(braked.speed).toBeGreaterThanOrEqual(0);
   });
 
   it("still tops out at the speed cap going downhill", () => {

@@ -53,6 +53,10 @@ const wrap = (a: number) => Math.atan2(Math.sin(a), Math.cos(a));
 export function stepCar(car: Car, input: CarInput, track: Track, grip = DRY): Car {
   const throttle = clamp(finite(input.throttle), -1, 1);
   let speed = clamp(car.speed, -MAX_REVERSE, MAX_SPEED);
+  // Whether the pedal brakes or drives depends on the speed before gravity: from a standstill on
+  // an uphill, gravity alone makes the speed slightly negative, and the accelerator would read as
+  // a brake and never let the car pull away.
+  const rolling = speed;
   // Gravity along the slope comes first, so rolling resistance and brakes below can absorb it: a
   // car left on an ordinary slope stays put instead of creeping.
   if (track.ground) {
@@ -61,7 +65,7 @@ export function stepCar(car: Car, input: CarInput, track: Track, grip = DRY): Ca
   }
 
   if (input.handbrake) speed = approach(speed, 0, HANDBRAKE * grip * DT);
-  else if (throttle * speed < 0) speed = approach(speed, 0, BRAKE * grip * Math.abs(throttle) * DT);
+  else if (throttle * rolling < 0) speed = approach(speed, 0, BRAKE * grip * Math.abs(throttle) * DT);
   else if (throttle !== 0) speed = clamp(speed + ACCEL * throttle * DT, -MAX_REVERSE, MAX_SPEED);
   else speed = approach(speed, 0, COAST * DT);
 

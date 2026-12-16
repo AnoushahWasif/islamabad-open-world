@@ -1,9 +1,10 @@
-import { runSteps, slope } from "./car/car.ts";
+import { DT, runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
 import { place, reached } from "./game/landmarks.ts";
 import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
+import { finishNote, GATE_RADIUS, markerSpot, placeRoutes, startPose, startTrial, stepTrial, type Trial } from "./game/trials.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
@@ -11,12 +12,14 @@ import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
-import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
+import { formatStats, smoothFps } from "./ui/overlay.ts";
 import { addAlbum, drawPostcard, PostcardPanel } from "./ui/postcard.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
+import { TrialsUi } from "./ui/trials.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
+import { VIEW_DISTANCE } from "./world/culling.ts";
 import { buildLandmarks } from "./world/landmarks.ts";
 import { createWorld } from "./world/scene.ts";
 
@@ -74,15 +77,44 @@ async function start(app: HTMLElement): Promise<void> {
   hint.textContent = "W/S or arrows: drive and brake · A/D: steer · Space: handbrake · F: free camera";
   app.append(overlay, hint);
 
-  const saves = new Saves(deviceStorage(), new Set(landmarks.map((l) => l.id)));
-  const album = addAlbum(app, landmarks, saves);
-  const postcard = new PostcardPanel(app);
+  const routes = placeRoutes();
+  const saves = new Saves(deviceStorage(), new Set(landmarks.map((l) => l.id)), new Set(routes.map((r) => r.id)));
+  // the postcards counter and the trials menu share a column, so opening one pushes the other down
+  const menus = document.createElement("div");
+  menus.className = "menus";
+  app.append(menus);
+  const album = addAlbum(menus, landmarks, saves);
+
+  // Postcards taken during a trial wait until it's over, so a card never covers the road mid-run.
+  let trial: Trial | undefined;
+  const waiting: { blob: Blob; landmark: (typeof landmarks)[number] }[] = [];
+  const showWaiting = () => {
+    const next = trial === undefined && !postcard.isOpen ? waiting.shift() : undefined;
+    if (next) postcard.show(next.blob, next.landmark, saves.persistent);
+  };
+  const postcard = new PostcardPanel(app, showWaiting);
 
   const input = listen(canvas);
   const pads = addTouchPads(app);
   let car = spawn(city, START);
   let carry = 0;
   let cameraYaw = car.yaw;
+  const trials = new TrialsUi(app, menus, routes, (id) => saves.best(id), {
+    start(route) {
+      car = startPose(city, route);
+      carry = 0;
+      cameraYaw = car.yaw;
+      free = false;
+      // trial first: closing a card shows the next waiting one unless a trial is on
+      trial = startTrial(route);
+      postcard.close();
+    },
+    stop() {
+      trial = undefined;
+      trials.closeCard();
+      showWaiting();
+    },
+  });
   let view: View = chaseView(car, cameraYaw, track.walls, ground);
   let fly = flyFrom(view);
   let free = false;
@@ -98,8 +130,27 @@ async function start(app: HTMLElement): Promise<void> {
       if (free) fly = flyFrom(view);
     }
     // With the free camera on, the keys move the camera and the car rolls to a stop on its own.
-    const driving = free ? { throttle: 0, steer: 0, handbrake: false } : controls;
-    ({ car, carry } = runSteps(car, driving, track, dt, carry));
+    // During a trial's countdown the car is held, on a hill too.
+    const held = trial !== undefined && trial.time < 0;
+    const driving = held ? { throttle: 0, steer: 0, handbrake: true } : free ? { throttle: 0, steer: 0, handbrake: false } : controls;
+    const before = [car.east, car.north] as const;
+    const run = runSteps(car, driving, track, dt, carry);
+    ({ car, carry } = run);
+    if (trial && !trial.finished) {
+      trial = stepTrial(trial, before, [car.east, car.north], run.steps * DT);
+      if (trial.finished) {
+        const time = Math.round(trial.time * 1000) / 1000; // what the save keeps
+        const previous = saves.best(trial.route.id);
+        const newBest = saves.record(trial.route.id, time);
+        trials.finish(trial, finishNote(time, previous), newBest);
+      }
+    }
+    const gate = trial && !trial.finished ? trial.route.gates[trial.next] : undefined;
+    if (gate && trial) {
+      const { at, exact } = markerSpot([car.east, car.north], gate, VIEW_DISTANCE);
+      const finish = trial.next === trial.route.gates.length - 1;
+      world.mark({ east: at[0], north: at[1], up: ground(at[0], at[1]), radius: GATE_RADIUS, finish, ring: exact });
+    } else world.mark(undefined);
     if (free) {
       fly = stepFly(fly, controls, dt, bounds);
       fly = { ...fly, up: Math.max(fly.up, ground(fly.east, fly.north) + MIN_UP) };
@@ -119,7 +170,9 @@ async function start(app: HTMLElement): Promise<void> {
       album.update();
       world.render(postcardView(car, found, track.walls, ground), car, pose, postcardZoom(car, found));
       void drawPostcard(canvas, found, when).then((blob) => {
-        if (blob) postcard.show(blob, found, saves.persistent);
+        if (!blob) return;
+        waiting.push({ blob, landmark: found });
+        showWaiting();
       });
     }
     const stats = world.render(view, car, pose);
@@ -128,7 +181,8 @@ async function start(app: HTMLElement): Promise<void> {
     if (summary) result = formatSummary(summary, world.device());
     if (result !== undefined) overlay.textContent = result;
     else if (recorder.active) overlay.textContent = `Measuring, keep driving: ${Math.ceil(recorder.remaining)} s left`;
-    else overlay.textContent = `${formatSpeed(car.speed)} · ${formatStats({ fps, ...stats })}`;
+    else overlay.textContent = formatStats({ fps, ...stats });
+    trials.update(trial, car.speed);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

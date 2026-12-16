@@ -186,18 +186,29 @@ canvas {
   max-width: calc(100vw - 140px);
 }
 
-/* Postcards: the counter under the stats, and the card in the middle of the screen. */
-.album {
+/* The postcards counter and the trials menu, in a column under the stats. */
+.menus {
   position: fixed;
   top: 66px;
   left: 8px;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 6px;
+  max-height: calc(100vh - 80px);
+  overflow-y: auto;
+}
+
+.album,
+.trials {
   padding: 4px 8px;
   background: rgb(255 255 255 / 0.75);
   border-radius: 4px;
   font-size: 12px;
 }
 
-.album summary {
+.album summary,
+.trials summary {
   cursor: pointer;
 }
 
@@ -211,9 +222,167 @@ canvas {
   font-weight: 600;
 }
 
-.touch .album {
+.touch .menus {
   top: calc(60px + env(safe-area-inset-top));
   left: calc(8px + env(safe-area-inset-left));
+  max-height: calc(100vh - 200px);
+}
+
+.trials ul {
+  margin: 4px 0 2px;
+  padding: 0;
+  list-style: none;
+  max-width: 260px;
+}
+
+.trials li + li {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgb(29 35 41 / 0.15);
+}
+
+.trials p {
+  margin: 2px 0 4px;
+}
+
+.trials button,
+.trial-hud button,
+.finish-actions button {
+  padding: 6px 14px;
+  border: 0;
+  border-radius: 4px;
+  background: #1d2329;
+  color: #fff;
+  font: 600 13px system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* While a trial runs: name, clock and gates across the top, and the big countdown. */
+.trial-hud {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  padding: 4px 6px 4px 10px;
+  background: rgb(255 255 255 / 0.85);
+  border-radius: 4px;
+  white-space: nowrap;
+}
+
+.trial-hud[hidden],
+.countdown[hidden],
+.trial-finish[hidden] {
+  display: none;
+}
+
+.trial-clock {
+  font: 600 20px ui-monospace, monospace;
+}
+
+.trial-gates {
+  font-size: 12px;
+}
+
+/* above the horizon, where the first gate's post stands */
+.countdown {
+  position: fixed;
+  top: 22%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  color: #fff;
+  font: 700 96px system-ui, sans-serif;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.5);
+  pointer-events: none;
+}
+
+.trial-finish {
+  position: fixed;
+  top: 40%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  width: min(320px, calc(100vw - 32px));
+  padding: 12px 14px;
+  background: rgb(255 255 255 / 0.92);
+  border-radius: 6px;
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.25);
+  border-top: 4px solid #8a949c;
+}
+
+.trial-finish.best {
+  border-top-color: #1f9d63;
+}
+
+.trial-finish h2 {
+  margin: 0;
+  font-size: 15px;
+}
+
+.finish-time {
+  margin: 4px 0;
+  font: 700 34px ui-monospace, monospace;
+}
+
+.finish-note {
+  margin: 0 0 10px;
+  font-size: 13px;
+}
+
+.finish-actions {
+  display: flex;
+  gap: 8px;
+}
+
+.finish-actions button {
+  flex: 1;
+  padding: 10px 8px;
+}
+
+.finish-actions button:last-child {
+  background: #d9dde0;
+  color: #1d2329;
+}
+
+.speed {
+  position: fixed;
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 10px;
+  background: rgb(255 255 255 / 0.75);
+  border-radius: 4px;
+  font: 600 20px ui-monospace, monospace;
+  pointer-events: none;
+}
+
+/* The menus aren't needed mid-run, and on a phone the clock needs their space. */
+.in-trial .menus {
+  display: none;
+}
+
+/* Phones: the stats, Free cam and the map credit take the top, and the credit must stay in view,
+   so the clock goes under them and the countdown lower down. */
+.touch .trial-hud {
+  top: calc(92px + env(safe-area-inset-top));
+}
+
+.touch .countdown {
+  top: 45%;
+  font-size: 72px;
+}
+
+/* Portrait phones: the pads take the bottom, so the speed sits above them. */
+@media (max-width: 480px) {
+  .touch .speed {
+    bottom: calc(124px + env(safe-area-inset-bottom));
+  }
+
+  /* the credit wraps onto two lines here */
+  .touch .trial-hud {
+    top: calc(112px + env(safe-area-inset-top));
+  }
 }
 
 .postcard {

@@ -6,15 +6,18 @@ import {
   BufferAttribute,
   BufferGeometry,
   Color,
+  CylinderGeometry,
   DirectionalLight,
   DoubleSide,
   Fog,
   Group,
   HemisphereLight,
   Mesh,
+  MeshBasicMaterial,
   MeshLambertMaterial,
   PerspectiveCamera,
   PlaneGeometry,
+  RingGeometry,
   Scene,
   WebGLRenderer,
 } from "three";
@@ -58,10 +61,35 @@ function carModel(): Group {
 
 export type CarPose = { up: number; pitch: number; roll: number };
 
+/** The time trial's next gate: a ring its size on the ground and a post tall enough to see over
+ * the buildings, amber for a gate and green for the finish. */
+export type Marker = { east: number; north: number; up: number; radius: number; finish: boolean; ring: boolean };
+export const GATE_COLOUR = 0xffa31a;
+export const FINISH_COLOUR = 0x2bd17e;
+const POST_HEIGHT = 60;
+const POST_RADIUS = 2.5;
+
+function gateMarker(): { group: Group; material: MeshBasicMaterial; ring: Mesh } {
+  // no fog: the next gate can be 1 km off, where fog would fade the post into the sky
+  const material = new MeshBasicMaterial({ color: GATE_COLOUR, transparent: true, opacity: 0.6, depthWrite: false, side: DoubleSide, fog: false });
+  const group = new Group();
+  // a unit ring, scaled to the gate's radius when placed
+  const ring = new Mesh(new RingGeometry(0.93, 1, 48), material);
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.6;
+  const post = new Mesh(new CylinderGeometry(POST_RADIUS, POST_RADIUS, POST_HEIGHT, 12, 1, true), material);
+  post.position.y = POST_HEIGHT / 2;
+  group.add(ring, post);
+  group.visible = false;
+  return { group, material, ring };
+}
+
 export type World = {
   /** `pose` is the ground height under the car and its tilt there. `zoom` above 1 narrows the
    * view for this frame only, like a longer lens (postcards use it). */
   render(view: View, car: Car | undefined, pose: CarPose, zoom?: number): { drawCalls: number; triangles: number; tiles: number };
+  /** Shows the marker at the next gate, or hides it. */
+  mark(marker: Marker | undefined): void;
   resize(): void;
   device(): Device;
 };
@@ -120,6 +148,8 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   const camera = new PerspectiveCamera(FOV, 1, 0.5, VIEW_DISTANCE + 200);
   const carMesh = carModel();
   scene.add(carMesh);
+  const gate = gateMarker();
+  scene.add(gate.group);
 
   return {
     render(view, car, pose, zoom = 1) {
@@ -146,6 +176,14 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       }
       renderer.render(scene, camera);
       return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, tiles: shown };
+    },
+    mark(marker) {
+      gate.group.visible = marker !== undefined && [marker.east, marker.north, marker.up, marker.radius].every(Number.isFinite);
+      if (!marker || !gate.group.visible) return;
+      gate.group.position.set(marker.east, marker.up, -marker.north);
+      gate.ring.scale.setScalar(marker.radius);
+      gate.ring.visible = marker.ring;
+      gate.material.color.setHex(marker.finish ? FINISH_COLOUR : GATE_COLOUR);
     },
     device() {
       const gl = renderer.getContext();

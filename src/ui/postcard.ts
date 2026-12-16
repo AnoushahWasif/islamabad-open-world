@@ -64,8 +64,11 @@ export class PostcardPanel {
   private readonly note = document.createElement("p");
   private readonly actions = document.createElement("div");
   private url: string | undefined;
+  private readonly onClose: () => void;
 
-  constructor(app: HTMLElement) {
+  /** `onClose` runs when the player closes a card (not when a new card replaces it). */
+  constructor(app: HTMLElement, onClose: () => void = () => undefined) {
+    this.onClose = onClose;
     this.panel.className = "postcard";
     this.panel.hidden = true;
     this.note.className = "postcard-note";
@@ -77,8 +80,12 @@ export class PostcardPanel {
     });
   }
 
+  get isOpen(): boolean {
+    return !this.panel.hidden;
+  }
+
   show(blob: Blob, landmark: Placed, persistent: boolean): void {
-    this.close();
+    this.hide();
     const url = URL.createObjectURL(blob);
     this.url = url;
     const file = new File([blob], fileName(landmark), { type: "image/png" });
@@ -106,6 +113,12 @@ export class PostcardPanel {
   }
 
   close(): void {
+    const was = this.isOpen;
+    this.hide();
+    if (was) this.onClose();
+  }
+
+  private hide(): void {
     this.panel.hidden = true;
     this.image.removeAttribute("src");
     if (this.url) URL.revokeObjectURL(this.url);

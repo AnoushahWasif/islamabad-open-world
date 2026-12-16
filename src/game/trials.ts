@@ -169,3 +169,36 @@ export function formatTime(seconds: number): string {
   const rest = hundredths % 6000;
   return `${m}:${String(Math.floor(rest / 100)).padStart(2, "0")}.${String(rest % 100).padStart(2, "0")}`;
 }
+
+/** The big number in the middle of the screen: 3, 2, 1, then "Go" for the first second. */
+export function countdownLabel(time: number): string | undefined {
+  if (!Number.isFinite(time) || time < -COUNTDOWN || time >= 1) return undefined;
+  return time < 0 ? String(Math.ceil(-time)) : "Go";
+}
+
+/** "Gate 3 of 8" counting the gates after the start line, with the finish called the finish. */
+export function gateLabel(trial: Pick<Trial, "next" | "finished" | "route">): string {
+  const count = trial.route.gates.length - 1;
+  if (trial.finished) return "Finished";
+  return trial.next >= count ? "To the finish" : `Gate ${trial.next} of ${count - 1}`;
+}
+
+/** Under the time on the finish card: a new best, or how far off the best it was. */
+export function finishNote(time: number, previousBest: number | undefined): string {
+  if (previousBest === undefined || !Number.isFinite(previousBest)) return "First run on this route: that's the time to beat.";
+  const gap = Math.abs(time - previousBest);
+  // saved times are kept to the millisecond, but shown to the hundredth
+  const by = gap < 0.005 ? "by under a hundredth" : `by ${gap.toFixed(2)} s`;
+  if (time < previousBest) return `New best, ${by}. It was ${formatTime(previousBest)}.`;
+  if (time === previousBest) return `Level with your best, ${formatTime(previousBest)}.`;
+  return `Off your best (${formatTime(previousBest)}) ${by}.`;
+}
+
+/** Where to stand the gate's post as seen from `from`: on the gate, or `max` metres towards it when
+ * it's further than the camera draws. `exact` is false for the stand-in, which gets no ring. */
+export function markerSpot(from: Point, gate: Point, max: number): { at: Point; exact: boolean } {
+  const d = Math.hypot(gate[0] - from[0], gate[1] - from[1]);
+  if (!(d > max) || !Number.isFinite(d)) return { at: gate, exact: true };
+  const k = max / d;
+  return { at: [from[0] + (gate[0] - from[0]) * k, from[1] + (gate[1] - from[1]) * k], exact: false };
+}

@@ -7,6 +7,7 @@ import {
   BufferGeometry,
   Color,
   DirectionalLight,
+  DoubleSide,
   Fog,
   Group,
   HemisphereLight,
@@ -64,8 +65,9 @@ export type World = {
   device(): Device;
 };
 
-/** `floor` is the height of the plain drawn around the map, past the edge of the terrain. */
-export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds, floor: number): World {
+/** `floor` is the height of the plain drawn around the map, past the edge of the terrain.
+ * `landmarks` is the modelled landmarks, drawn whole: a few hundred triangles, one draw call. */
+export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds, floor: number, landmarks?: MeshData): World {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: window.devicePixelRatio <= 1,
@@ -109,6 +111,10 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
     for (const m of meshes) scene.add(m);
     return { centre: tile.centre, meshes };
   });
+
+  if (landmarks && landmarks.indices.length > 0) {
+    scene.add(new Mesh(geometry(landmarks), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })));
+  }
 
   const camera = new PerspectiveCamera(FOV, 1, 0.5, VIEW_DISTANCE + 200);
   const carMesh = carModel();

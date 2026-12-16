@@ -1,6 +1,7 @@
 import { runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
+import { place } from "./game/landmarks.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
@@ -13,6 +14,7 @@ import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
+import { buildLandmarks } from "./world/landmarks.ts";
 import { createWorld } from "./world/scene.ts";
 
 // The car starts on the stretch of Jinnah Avenue nearest this point in Blue Area.
@@ -44,9 +46,11 @@ async function start(app: HTMLElement): Promise<void> {
 
   const canvas = document.createElement("canvas");
   app.prepend(canvas);
-  const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base);
   const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
-  const track = { walls: buildWalls(city.buildings), bounds, ground };
+  const landmarks = place();
+  const models = buildLandmarks(landmarks, ground);
+  const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base, models.mesh);
+  const track = { walls: buildWalls([...city.buildings, ...models.footprints]), bounds, ground };
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();

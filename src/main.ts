@@ -1,6 +1,7 @@
 import { DT, runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
+import { advance, declination, presets, skyFor, START_HOUR, sunAt } from "./game/clock.ts";
 import { place, reached } from "./game/landmarks.ts";
 import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
@@ -9,6 +10,7 @@ import { BOX } from "./map/area.ts";
 import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
 import { buildWalls } from "./map/walls.ts";
+import { ClockUi } from "./ui/clock.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
@@ -85,6 +87,18 @@ async function start(app: HTMLElement): Promise<void> {
   menus.className = "menus";
   app.append(menus);
   const album = addAlbum(menus, landmarks, saves);
+  // The sun follows today's date; the time of day is the game's own.
+  const decl = declination(new Date());
+  let hour = START_HOUR;
+  let clockPaused = false;
+  const clock = new ClockUi(menus, presets(decl), {
+    set(h) {
+      hour = h;
+    },
+    pause(p) {
+      clockPaused = p;
+    },
+  });
   const minimap = new Minimap(app, city, bounds);
   let unfound = toFind(landmarks, saves);
 
@@ -139,6 +153,9 @@ async function start(app: HTMLElement): Promise<void> {
     const before = [car.east, car.north] as const;
     const run = runSteps(car, driving, track, dt, carry);
     ({ car, carry } = run);
+    if (!clockPaused) hour = advance(hour, run.steps * DT);
+    world.light(skyFor(sunAt(hour, decl)));
+    clock.update(hour);
     if (trial && !trial.finished) {
       trial = stepTrial(trial, before, [car.east, car.north], run.steps * DT);
       if (trial.finished) {

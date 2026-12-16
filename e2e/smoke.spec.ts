@@ -4,9 +4,15 @@ import { expect, test, type Page } from "@playwright/test";
 // exceptions, failed or refused requests, and CSP violations.
 let problems: string[] = [];
 
+// One exception: with no GPU (CI), Chrome's software GL driver logs performance hints such as
+// "GPU stall due to ReadPixels" when it reads frames back to show them. They come from the browser,
+// not the game, and a real GPU doesn't log them. Only these, by their exact shape, are let through.
+const DRIVER_HINT = /^\[\.WebGL-0x[0-9a-f]+\]GL Driver Message \(OpenGL, Performance, /;
+
 test.beforeEach(async ({ page }) => {
   problems = [];
   page.on("console", (m) => {
+    if (m.type() === "warning" && DRIVER_HINT.test(m.text())) return;
     if (m.type() === "error" || m.type() === "warning") problems.push(`console.${m.type()}: ${m.text()}`);
   });
   page.on("pageerror", (e) => problems.push(`page error: ${e.message}`));

@@ -55,20 +55,17 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
 - Everything is flat-coloured geometry built in code. There are no textures or downloaded models.
 
-Measured on 15 December 2026:
+Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production build); how, and the full numbers, are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md):
 
 | | |
 |---|---|
-| Whole city | 288 tiles, 435k triangles (ground 144k, roads 222k, buildings 69k); built in about 1.2 s (laptop, Node) |
-| Driving round Blue Area | 43 draw calls by day, 43 to 49 at night, 25k to 33k triangles, 16 to 18 tiles (budget: 150 draws, 300k triangles) |
-| In haze | 28 draw calls, 7 tiles |
-| Over the hills | 17 to 21 draw calls, 8k to 14k triangles |
-| Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
-| Download | JS 163 KB gzipped (budget 400 KB); map 346 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
-| With traffic (40 cars) | 40 to 45 draw calls by day, 48 to 50 at night, 60 fps |
-| Street lamps | 2,978, placed in 127 ms at load; 65k triangles across the whole map |
+| Driving, 20 s each | 60 fps (the display's cap), slowest 5% of frames 59.2 fps, in Blue Area at noon, at night in rain with 40 traffic cars, and on the Margalla climb |
+| Per frame | at most 47 draw calls and 36k triangles (budget: 150 draws, 300k triangles); 28 draws in haze |
+| First playable, live site, cold cache | 2.0 to 3.7 s unthrottled, 2.4 to 4.0 s on Chrome's Fast 4G (budget: 5 s on 4G); mostly building the city, not downloading |
+| Download | 636 KB in all: JS 163 KB gzipped (budget 400 KB); map 346 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
+| Whole city | 297 tiles, 501k triangles; only tiles inside the fog are drawn |
 
-The phone number is still to come: it's measured on a real phone on day 5.
+**No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, tap the stats box and keep driving for 20 s.
 
 Limits right now:
 - **Bridges and flyovers lie on the ground** under them, and the road below runs through them.

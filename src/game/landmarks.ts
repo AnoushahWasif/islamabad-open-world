@@ -93,7 +93,7 @@ export function place(list: readonly Landmark[] = LANDMARKS): Placed[] {
 }
 
 /** The nearest landmark not yet taken whose radius the car is inside, if any. */
-export function reached(landmarks: readonly Placed[], east: number, north: number, taken: ReadonlySet<string>): Placed | undefined {
+export function reached(landmarks: readonly Placed[], east: number, north: number, taken: { has(id: string): boolean }): Placed | undefined {
   if (!Number.isFinite(east) || !Number.isFinite(north)) return undefined;
   let best: Placed | undefined;
   let bestDistance = Infinity;

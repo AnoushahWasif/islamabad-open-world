@@ -23,6 +23,7 @@ import {
 } from "three";
 
 import type { Car } from "../car/car.ts";
+import type { Sky } from "../game/clock.ts";
 import type { View } from "../car/chase.ts";
 import type { Device } from "../ui/measure.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
@@ -88,6 +89,8 @@ export type World = {
   /** `pose` is the ground height under the car and its tilt there. `zoom` above 1 narrows the
    * view for this frame only, like a longer lens (postcards use it). */
   render(view: View, car: Car | undefined, pose: CarPose, zoom?: number): { drawCalls: number; triangles: number; tiles: number };
+  /** Sets the sky colour, fog colour and the two lights for the time of day. */
+  light(sky: Sky): void;
   /** Shows the marker at the next gate, or hides it. */
   mark(marker: Marker | undefined): void;
   resize(): void;
@@ -105,12 +108,15 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   renderer.setPixelRatio(Math.min(window.devicePixelRatio, MAX_PIXEL_RATIO));
 
   const scene = new Scene();
-  scene.background = new Color(SKY);
-  scene.fog = new Fog(SKY, VIEW_DISTANCE * 0.4, VIEW_DISTANCE);
-  scene.add(new HemisphereLight(0xdbe9f4, 0xb9a98a, 1.2));
+  const fog = new Fog(SKY, VIEW_DISTANCE * 0.4, VIEW_DISTANCE);
+  scene.fog = fog;
+  const ambient = new HemisphereLight(0xdbe9f4, 0xb9a98a, 1.2);
+  scene.add(ambient);
   const sun = new DirectionalLight(0xfff1d6, 1.6);
   sun.position.set(-0.5, 1, 0.35);
   scene.add(sun);
+  const background = new Color(SKY);
+  scene.background = background;
 
   const width = bounds.east - bounds.west + 2000;
   const depth = bounds.north - bounds.south + 2000;
@@ -176,6 +182,18 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       }
       renderer.render(scene, camera);
       return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, tiles: shown };
+    },
+    light(sky) {
+      background.setHex(sky.sky);
+      fog.color.setHex(sky.sky);
+      ambient.color.setHex(sky.ambient.sky);
+      ambient.groundColor.setHex(sky.ambient.ground);
+      ambient.intensity = sky.ambient.intensity;
+      sun.color.setHex(sky.sun.colour);
+      sun.intensity = sky.sun.intensity;
+      // a directional light shines from its position towards the origin; map (e, n, up) is (e, up, -n)
+      const [e, n, up] = sky.sun.towards;
+      sun.position.set(e, up, -n);
     },
     mark(marker) {
       gate.group.visible = marker !== undefined && [marker.east, marker.north, marker.up, marker.radius].every(Number.isFinite);

@@ -200,7 +200,8 @@ canvas {
 }
 
 .album,
-.trials {
+.trials,
+.clock {
   padding: 4px 8px;
   background: rgb(255 255 255 / 0.75);
   border-radius: 4px;
@@ -208,7 +209,8 @@ canvas {
 }
 
 .album summary,
-.trials summary {
+.trials summary,
+.clock summary {
   cursor: pointer;
 }
 
@@ -246,6 +248,7 @@ canvas {
 }
 
 .trials button,
+.clock button,
 .trial-hud button,
 .finish-actions button {
   padding: 6px 14px;
@@ -473,4 +476,16 @@ canvas {
   .touch .minimap {
     top: calc(160px + env(safe-area-inset-top));
   }
+}
+
+.clock-buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin: 6px 0;
+  max-width: 220px;
+}
+
+.clock button {
+  padding: 6px 10px;
 }

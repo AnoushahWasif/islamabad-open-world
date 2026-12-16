@@ -56,3 +56,24 @@ export function segment(w: Walls, i: number): [number, number, number, number] {
   const s = w.segments;
   return [s[4 * i] ?? 0, s[4 * i + 1] ?? 0, s[4 * i + 2] ?? 0, s[4 * i + 3] ?? 0];
 }
+
+/** True if the point is inside a building: an odd number of walls cross the line from it `reach`
+ * metres east. A building wider than `reach` can be missed, and one straddling the line's end can
+ * make an outside point look inside; callers use this to leave things out, where that's harmless. */
+export function insideBuilding(w: Walls, east: number, north: number, reach = 500): boolean {
+  if (!Number.isFinite(east) || !Number.isFinite(north)) return false;
+  const iy = Math.floor(north / w.cell);
+  const seen = new Set<number>();
+  let crossings = 0;
+  for (let ix = Math.floor(east / w.cell); ix <= Math.floor((east + reach) / w.cell); ix++) {
+    for (const i of w.cells.get(key(ix, iy)) ?? []) {
+      if (seen.has(i)) continue;
+      seen.add(i);
+      const [ae, an, be, bn] = segment(w, i);
+      if (an > north === bn > north) continue;
+      const x = ae + ((north - an) / (bn - an)) * (be - ae);
+      if (x > east && x <= east + reach) crossings++;
+    }
+  }
+  return crossings % 2 === 1;
+}

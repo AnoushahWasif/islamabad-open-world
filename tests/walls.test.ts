@@ -3,7 +3,7 @@ import { describe, expect, it } from "vitest";
 
 import { pushOut } from "../src/car/collide.ts";
 import { validateCity, type Building } from "../src/map/schema.ts";
-import { buildWalls, CELL, segment, wallsNear } from "../src/map/walls.ts";
+import { buildWalls, CELL, insideBuilding, segment, wallsNear } from "../src/map/walls.ts";
 
 /** A counter-clockwise rectangular building from (w, s) to (e, n). */
 const rect = (id: number, w: number, s: number, e: number, n: number): Building => ({
@@ -54,6 +54,29 @@ describe("buildWalls and wallsNear", () => {
         if (distanceToSegment(e, n, ae, an, be, bn) < radius) expect(near.has(i)).toBe(true);
       }
     }
+  });
+});
+
+describe("insideBuilding", () => {
+  // a 200 x 20 m block spanning several cells, and a small one beyond it on the same line
+  const big: Building = { id: 1, kind: "commercial", height: 20, outline: [0, 0, 200, 0, 200, 20, 0, 20] };
+  const small: Building = { id: 2, kind: "house", height: 5, outline: [300, 0, 310, 0, 310, 20, 300, 20] };
+  const w = buildWalls([big, small]);
+
+  it("knows a point deep inside a big building, far from any wall", () => {
+    expect(insideBuilding(w, 100, 10)).toBe(true);
+    expect(insideBuilding(w, 305, 10)).toBe(true);
+  });
+
+  it("knows points outside, including between buildings and past the last one", () => {
+    expect(insideBuilding(w, -10, 10)).toBe(false);
+    expect(insideBuilding(w, 250, 10)).toBe(false);
+    expect(insideBuilding(w, 400, 10)).toBe(false);
+    expect(insideBuilding(w, 100, 30)).toBe(false);
+  });
+
+  it("says no for a broken point", () => {
+    expect(insideBuilding(w, Number.NaN, 10)).toBe(false);
   });
 });
 

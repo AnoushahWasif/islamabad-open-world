@@ -13,11 +13,13 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  InstancedMesh,
   LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
+  Object3D,
   PerspectiveCamera,
   PlaneGeometry,
   RingGeometry,
@@ -108,6 +110,56 @@ function rainStreaks(): { lines: LineSegments; material: LineBasicMaterial; spot
 
 export type CarPose = { up: number; pitch: number; roll: number };
 
+/** A traffic car to draw: where, which way, and its paint (an index into PAINT). */
+export type TrafficPose = { id: number; east: number; north: number; up: number; yaw: number; colour: number };
+
+export const PAINT = [0xb8382f, 0xeeeeea, 0x2c3e50, 0xb9c0c6, 0xd9a520, 0x2b6a58];
+export const MAX_TRAFFIC = 64;
+
+/** Boxes merged into one geometry with vertex colours, for an instanced mesh. */
+function boxes(parts: { size: [number, number, number]; at: [number, number, number]; colour: number }[]): BufferGeometry {
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const colours: number[] = [];
+  for (const p of parts) {
+    const g = new BoxGeometry(...p.size).toNonIndexed();
+    g.translate(...p.at);
+    const c = new Color(p.colour);
+    positions.push(...(g.getAttribute("position").array as Float32Array));
+    normals.push(...(g.getAttribute("normal").array as Float32Array));
+    for (let i = 0; i < g.getAttribute("position").count; i++) colours.push(c.r, c.g, c.b);
+  }
+  const out = new BufferGeometry();
+  out.setAttribute("position", new BufferAttribute(new Float32Array(positions), 3));
+  out.setAttribute("normal", new BufferAttribute(new Float32Array(normals), 3));
+  out.setAttribute("color", new BufferAttribute(new Float32Array(colours), 3));
+  return out;
+}
+
+/** Traffic cars: the body white so each car's paint colour tints it, the cabin dark; nose to -z. */
+function trafficMeshes(): { bodies: InstancedMesh; lamps: InstancedMesh; lampMaterial: MeshBasicMaterial } {
+  const body = boxes([
+    { size: [1.8, 0.7, 4.2], at: [0, 0.55, 0], colour: 0xffffff },
+    { size: [1.6, 0.55, 2.1], at: [0, 1.17, 0.3], colour: 0x2a3036 },
+    { size: [1.9, 0.5, 0.5], at: [0, 0.35, -1.45], colour: 0x1b1b1b },
+    { size: [1.9, 0.5, 0.5], at: [0, 0.35, 1.35], colour: 0x1b1b1b },
+  ]);
+  const lamp = boxes([
+    { size: [0.4, 0.16, 0.05], at: [-0.6, 0.7, -2.11], colour: HEADLAMP },
+    { size: [0.4, 0.16, 0.05], at: [0.6, 0.7, -2.11], colour: HEADLAMP },
+    { size: [0.4, 0.16, 0.05], at: [-0.6, 0.7, 2.11], colour: TAIL_LAMP },
+    { size: [0.4, 0.16, 0.05], at: [0.6, 0.7, 2.11], colour: TAIL_LAMP },
+  ]);
+  const bodies = new InstancedMesh(body, new MeshLambertMaterial({ vertexColors: true }), MAX_TRAFFIC);
+  const lampMaterial = new MeshBasicMaterial({ vertexColors: true });
+  const lamps = new InstancedMesh(lamp, lampMaterial, MAX_TRAFFIC);
+  for (const m of [bodies, lamps]) {
+    m.count = 0;
+    m.frustumCulled = false; // spread over the city; the box three.js would test changes every frame
+  }
+  return { bodies, lamps, lampMaterial };
+}
+
 /** The time trial's next gate: a ring its size on the ground and a post tall enough to see over
  * the buildings, amber for a gate and green for the finish. */
 export type Marker = { east: number; north: number; up: number; radius: number; finish: boolean; ring: boolean };
@@ -137,6 +189,8 @@ export type World = {
   render(view: View, car: Car | undefined, pose: CarPose, zoom?: number): { drawCalls: number; triangles: number; tiles: number };
   /** Sets the sky colour, fog colour and the two lights for the time of day. */
   light(sky: Sky): void;
+  /** Places the traffic cars for the next render; more than MAX_TRAFFIC are left out. */
+  traffic(cars: readonly TrafficPose[]): void;
   /** Shows the marker at the next gate, or hides it. */
   mark(marker: Marker | undefined): void;
   resize(): void;
@@ -226,6 +280,12 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   scene.add(headlight, headlight.target);
   const gate = gateMarker();
   scene.add(gate.group);
+  const traffic = trafficMeshes();
+  scene.add(traffic.bodies, traffic.lamps);
+  const placer = new Object3D();
+  const paint = new Color();
+  // each car's drawn heading eases towards its lane's, so it doesn't snap round at lane corners
+  const headings = new Map<number, number>();
 
   return {
     render(view, car, pose, zoom = 1) {
@@ -286,6 +346,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       const lamp = DAY_LAMP + (1 - DAY_LAMP) * night;
       materials.lamps.color.setScalar(lamp);
       for (const m of carLamps) m.color.setHex(m === carLamps[0] ? HEADLAMP : TAIL_LAMP).multiplyScalar(lamp);
+      traffic.lampMaterial.color.setScalar(lamp);
       materials.glow.opacity = night;
       headlight.intensity = HEADLIGHT * night;
       // fog and the drawing distance close in together, so haze costs less to draw, not more
@@ -295,6 +356,29 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       wet = Number.isFinite(sky.wet) ? Math.min(1, Math.max(0, sky.wet)) : 0;
       materials.roads.color.setScalar(1 - WET_ROAD * wet);
       rain.material.opacity = 0.5 * wet;
+    },
+    traffic(cars) {
+      const shown = cars.slice(0, MAX_TRAFFIC);
+      const seen = new Set<number>();
+      shown.forEach((c, i) => {
+        const before = headings.get(c.id);
+        const turn = before === undefined ? 0 : Math.atan2(Math.sin(c.yaw - before), Math.cos(c.yaw - before));
+        const yaw = before === undefined ? c.yaw : before + turn * 0.25;
+        headings.set(c.id, yaw);
+        seen.add(c.id);
+        placer.position.set(c.east, c.up, -c.north);
+        placer.rotation.set(0, -yaw, 0);
+        placer.updateMatrix();
+        traffic.bodies.setMatrixAt(i, placer.matrix);
+        traffic.lamps.setMatrixAt(i, placer.matrix);
+        traffic.bodies.setColorAt(i, paint.setHex(PAINT[c.colour % PAINT.length] ?? 0xffffff));
+      });
+      for (const id of headings.keys()) if (!seen.has(id)) headings.delete(id);
+      for (const m of [traffic.bodies, traffic.lamps]) {
+        m.count = shown.length;
+        m.instanceMatrix.needsUpdate = true;
+      }
+      if (traffic.bodies.instanceColor) traffic.bodies.instanceColor.needsUpdate = true;
     },
     mark(marker) {
       gate.group.visible = marker !== undefined && [marker.east, marker.north, marker.up, marker.radius].every(Number.isFinite);

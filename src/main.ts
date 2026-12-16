@@ -105,8 +105,9 @@ async function start(app: HTMLElement): Promise<void> {
       carry = 0;
       cameraYaw = car.yaw;
       free = false;
-      postcard.close();
+      // trial first: closing a card shows the next waiting one unless a trial is on
       trial = startTrial(route);
+      postcard.close();
     },
     stop() {
       trial = undefined;

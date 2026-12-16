@@ -89,6 +89,10 @@ export type Sky = {
   ambient: { sky: number; ground: number; intensity: number };
   /** 0 by day to 1 at night: how far the street lights and headlights are on */
   night: number;
+  /** how far the fog lets you see, as a share of the clear-day distance */
+  view: number;
+  /** 0 dry to 1 soaked: darker roads and rain falling */
+  wet: number;
 };
 
 type Key = { at: number; sky: number; sunColour: number; ambientSky: number; ambientGround: number; ambient: number };
@@ -119,7 +123,8 @@ function sunStrength(e: number): number {
   return SUN[SUN.length - 1]?.[1] ?? 0;
 }
 
-function mix(a: number, b: number, t: number): number {
+/** Blends two 0xRRGGBB colours, t = 0 giving a and 1 giving b. */
+export function mix(a: number, b: number, t: number): number {
   const channel = (shift: number) => Math.round(((a >> shift) & 255) * (1 - t) + ((b >> shift) & 255) * t);
   return (channel(16) << 16) | (channel(8) << 8) | channel(0);
 }
@@ -147,5 +152,7 @@ export function skyFor(sun: Sun): Sky {
     ambient: { sky: mix(a.ambientSky, b.ambientSky, t), ground: mix(a.ambientGround, b.ambientGround, t), intensity: lerp(a.ambient, b.ambient) },
     // lights come on from a little before sunset and are full on by the end of twilight
     night: Math.min(1, Math.max(0, (3 - e) / 9)),
+    view: 1,
+    wet: 0,
   };
 }

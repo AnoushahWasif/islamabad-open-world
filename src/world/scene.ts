@@ -13,6 +13,8 @@ import {
   Fog,
   Group,
   HemisphereLight,
+  LineBasicMaterial,
+  LineSegments,
   Mesh,
   MeshBasicMaterial,
   MeshLambertMaterial,
@@ -75,6 +77,34 @@ const TAIL_LAMP = 0xd11f1f;
 const HEADLIGHT = 900; // candela-ish: lights the road for a few tens of metres
 /** How bright unlit lamps look by day, against 1 at night. */
 const DAY_LAMP = 0.35;
+const WET_ROAD = 0.35; // how much darker a soaked road is
+
+// Rain: short streaks in a box round the camera, one draw call. Each drop has a fixed spot in a
+// 60 m grid that repeats across the map, so driving moves you through the rain rather than
+// carrying it along.
+const DROPS = 1500;
+const RAIN_BOX = 60;
+const RAIN_HEIGHT = 30;
+const FALL = 22; // m/s
+const STREAK = 0.9; // m
+
+function rainStreaks(): { lines: LineSegments; material: LineBasicMaterial; spots: Float32Array } {
+  const spots = new Float32Array(DROPS * 3);
+  // a small fixed generator, so the rain looks the same every time
+  let seed = 7;
+  const next = () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+  for (let i = 0; i < spots.length; i++) spots[i] = next() * (i % 3 === 1 ? RAIN_HEIGHT : RAIN_BOX);
+  const g = new BufferGeometry();
+  g.setAttribute("position", new BufferAttribute(new Float32Array(DROPS * 6), 3));
+  const material = new LineBasicMaterial({ color: 0xb8c6d4, transparent: true, opacity: 0, depthWrite: false });
+  const lines = new LineSegments(g, material);
+  lines.frustumCulled = false; // its box moves with the camera every frame
+  lines.visible = false;
+  return { lines, material, spots };
+}
 
 export type CarPose = { up: number; pitch: number; roll: number };
 
@@ -166,6 +196,10 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
     }),
   };
   let night = 0;
+  let sight = 1; // share of the clear-day view distance the weather allows
+  let wet = 0;
+  const rain = rainStreaks();
+  scene.add(rain.lines);
 
   const placed = tiles.map((tile) => {
     const meshes = (["ground", "roads", "buildings", "lamps", "glow"] as const)
@@ -213,9 +247,24 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
         headlight.position.set(car.east + he * 2, pose.up + 0.8, -(car.north + hn * 2));
         headlight.target.position.set(car.east + he * 25, pose.up - 1, -(car.north + hn * 25));
       }
+      rain.lines.visible = wet > 0.02;
+      if (rain.lines.visible) {
+        const out = rain.lines.geometry.getAttribute("position") as BufferAttribute;
+        const fallen = ((performance.now() / 1000) * FALL) % RAIN_HEIGHT;
+        const wrap = (v: number, size: number) => ((v % size) + size) % size;
+        for (let i = 0; i < DROPS; i++) {
+          const [sx, sy, sz] = [rain.spots[i * 3] ?? 0, rain.spots[i * 3 + 1] ?? 0, rain.spots[i * 3 + 2] ?? 0];
+          const x = e + wrap(sx - e, RAIN_BOX) - RAIN_BOX / 2;
+          const z = -n + wrap(sz + n, RAIN_BOX) - RAIN_BOX / 2;
+          const y = up - RAIN_HEIGHT / 2 + wrap(sy - fallen, RAIN_HEIGHT);
+          out.setXYZ(i * 2, x, y, z);
+          out.setXYZ(i * 2 + 1, x + 0.15, y - STREAK, z);
+        }
+        out.needsUpdate = true;
+      }
       let shown = 0;
       for (const p of placed) {
-        const visible = tileInView([e, n], p.centre);
+        const visible = tileInView([e, n], p.centre, VIEW_DISTANCE * sight);
         if (visible) shown++;
         for (const m of p.meshes) m.visible = visible && (!m.userData.glow || night > 0.01);
       }
@@ -239,6 +288,13 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       for (const m of carLamps) m.color.setHex(m === carLamps[0] ? HEADLAMP : TAIL_LAMP).multiplyScalar(lamp);
       materials.glow.opacity = night;
       headlight.intensity = HEADLIGHT * night;
+      // fog and the drawing distance close in together, so haze costs less to draw, not more
+      sight = Number.isFinite(sky.view) ? Math.min(1, Math.max(0.2, sky.view)) : 1;
+      fog.near = VIEW_DISTANCE * 0.4 * sight;
+      fog.far = VIEW_DISTANCE * sight;
+      wet = Number.isFinite(sky.wet) ? Math.min(1, Math.max(0, sky.wet)) : 0;
+      materials.roads.color.setScalar(1 - WET_ROAD * wet);
+      rain.material.opacity = 0.5 * wet;
     },
     mark(marker) {
       gate.group.visible = marker !== undefined && [marker.east, marker.north, marker.up, marker.radius].every(Number.isFinite);

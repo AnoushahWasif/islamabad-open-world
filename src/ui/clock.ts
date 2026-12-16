@@ -1,8 +1,18 @@
-// The clock's menu: the time in its summary, buttons to jump to a time of day, and pause.
+// The time and weather menu: the time and weather in its summary, buttons to jump to a time of day,
+// pause, and the weather to have.
 
 import { formatClock } from "../game/clock.ts";
+import type { Kind, Mode } from "../game/weather.ts";
 
-type Handlers = { set(hour: number): void; pause(paused: boolean): void };
+type Handlers = { set(hour: number): void; pause(paused: boolean): void; weather(mode: Mode): void };
+
+const MODES: readonly [string, Mode][] = [
+  ["Clear", "clear"],
+  ["Haze", "haze"],
+  ["Rain", "rain"],
+  ["Changing", "changing"],
+];
+const NAMES: Record<Kind, string> = { clear: "clear", haze: "haze", rain: "rain" };
 
 export class ClockUi {
   private readonly menu = document.createElement("details");
@@ -11,7 +21,7 @@ export class ClockUi {
   private paused = false;
 
   /** `times` are the jump-to buttons, from presets() for today's date. */
-  constructor(menus: HTMLElement, times: readonly [string, number][], handlers: Handlers) {
+  constructor(menus: HTMLElement, times: readonly [string, number][], mode: Mode, handlers: Handlers) {
     this.menu.className = "clock";
     const row = document.createElement("div");
     row.className = "clock-buttons";
@@ -33,13 +43,30 @@ export class ClockUi {
       this.pause.textContent = this.paused ? "Run clock" : "Pause clock";
       handlers.pause(this.paused);
     });
-    this.menu.append(this.summary, row, this.pause);
+    const weather = document.createElement("div");
+    weather.className = "clock-buttons";
+    weather.setAttribute("role", "group");
+    weather.setAttribute("aria-label", "Weather");
+    const choices = MODES.map(([label, m]) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.textContent = label;
+      b.setAttribute("aria-pressed", String(m === mode));
+      b.addEventListener("click", () => {
+        b.blur();
+        for (const c of choices) c.setAttribute("aria-pressed", String(c === b));
+        handlers.weather(m);
+      });
+      return b;
+    });
+    weather.append(...choices);
+    this.menu.append(this.summary, row, this.pause, weather);
     menus.append(this.menu);
   }
 
-  /** Every frame; only touches the page when the minute changes. */
-  update(hour: number): void {
-    const text = `Time ${formatClock(hour)}${this.paused ? " (paused)" : ""}`;
+  /** Every frame, with the weather now (or on its way); only touches the page when the text changes. */
+  update(hour: number, kind: Kind): void {
+    const text = `${formatClock(hour)}${this.paused ? " (paused)" : ""} · ${NAMES[kind]}`;
     if (this.summary.textContent !== text) this.summary.textContent = text;
   }
 }

@@ -3,6 +3,7 @@ import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
 import { advance, declination, presets, skyFor, START_HOUR, sunAt } from "./game/clock.ts";
 import { place, reached } from "./game/landmarks.ts";
+import { approach, changing, grip, target, weathered, type Kind, type Mode } from "./game/weather.ts";
 import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
 import { finishNote, GATE_RADIUS, markerSpot, placeRoutes, startPose, startTrial, stepTrial, type Trial } from "./game/trials.ts";
@@ -93,12 +94,19 @@ async function start(app: HTMLElement): Promise<void> {
   const decl = declination(new Date());
   let hour = START_HOUR;
   let clockPaused = false;
-  const clock = new ClockUi(menus, presets(decl), {
+  // Weather changes by itself unless the player picks one; "changing" always starts clear.
+  let mode: Mode = "changing";
+  let weatherTime = 0;
+  let conditions = target("clear");
+  const clock = new ClockUi(menus, presets(decl), mode, {
     set(h) {
       hour = h;
     },
     pause(p) {
       clockPaused = p;
+    },
+    weather(m) {
+      mode = m;
     },
   });
   const minimap = new Minimap(app, city, bounds);
@@ -153,11 +161,14 @@ async function start(app: HTMLElement): Promise<void> {
     const held = trial !== undefined && trial.time < 0;
     const driving = held ? { throttle: 0, steer: 0, handbrake: true } : free ? { throttle: 0, steer: 0, handbrake: false } : controls;
     const before = [car.east, car.north] as const;
-    const run = runSteps(car, driving, track, dt, carry);
+    const run = runSteps(car, driving, track, dt, carry, grip(conditions));
     ({ car, carry } = run);
     if (!clockPaused) hour = advance(hour, run.steps * DT);
-    world.light(skyFor(sunAt(hour, decl)));
-    clock.update(hour);
+    weatherTime += run.steps * DT;
+    const kind: Kind = mode === "changing" ? changing(weatherTime) : mode;
+    conditions = approach(conditions, target(kind), run.steps * DT);
+    world.light(weathered(skyFor(sunAt(hour, decl)), conditions));
+    clock.update(hour, kind);
     if (trial && !trial.finished) {
       trial = stepTrial(trial, before, [car.east, car.north], run.steps * DT);
       if (trial.finished) {

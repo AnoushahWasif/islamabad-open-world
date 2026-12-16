@@ -4,9 +4,9 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** day 9 of 12: drive round central Islamabad and up into the Margalla Hills, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** day 10 of 12: drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-![Jinnah Avenue at night in the rain: streaks of rain, the car's headlights on the road, red tail lamps, and street lamps down the median with pools of light under them](docs/screenshots/day9-rain-night.png)
+![Jinnah Avenue at night: the car's headlights on the road, a street lamp with its pool of light in the median, and a traffic car with red tail lamps on the far carriageway](docs/screenshots/day10-traffic-night.png)
 
 ## What it does so far
 
@@ -42,6 +42,13 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - **Weather**: clear, haze, rain, or changing (a fixed run of 3-minute spells that starts clear), blending over about 20 s.
   - **Rain** cuts grip to 60%, so braking from 30 m/s takes 1.7 times as far (tested with the real car). It also darkens the roads and the sky and drops streaks round the camera.
   - **Haze** brings the fog in to about 360 m, and tiles past the fog aren't drawn: 7 tiles and 28 draws, against 16 and 43 on a clear day.
+- **Traffic** drives on the left, on a lane graph worked out when the map is built (`public/map/lanes.json`, 44 KB gzipped): 10,246 lanes, split at junctions.
+  - Cars keep to the left lane, at speeds by road type (80 km/h on trunk roads, 36 on minor ones).
+  - They slow for the car ahead, give way at merges to whoever is nearer the junction, and stop behind you rather than drive through you.
+  - They appear 150 to 700 m away, never where the camera could make them out, and are removed past 750 m once out of sight.
+  - There are up to 20 on a touch device and 40 otherwise, in two draw calls for all of them.
+  - Bumping one pushes you off with a bounce, and it stops for 2 s; there's no damage.
+  - A two-minute test run on the real map checks the cap, the gaps, and that nothing appears in view.
 - **Progress is saved on the device**, as which postcards were taken and when, and the best time on each route. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
@@ -57,7 +64,8 @@ Measured on 15 December 2026:
 | In haze | 28 draw calls, 7 tiles |
 | Over the hills | 17 to 21 draw calls, 8k to 14k triangles |
 | Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
-| Download | JS 159 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
+| Download | JS 163 KB gzipped (budget 400 KB); map 346 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
+| With traffic (40 cars) | 40 to 45 draw calls by day, 48 to 50 at night, 60 fps |
 | Street lamps | 2,978, placed in 127 ms at load; 65k triangles across the whole map |
 
 The phone number is still to come: it's measured on a real phone on day 5.
@@ -83,6 +91,9 @@ Limits right now:
 - **Lamps aren't solid**: the car drives through the posts. **Light pools are flat**, so on the steep part of the Margalla climb some sink into the hill.
 - **Best times don't record the weather**, and a run in the rain is slower.
 - **Postcards follow the clock**, so one taken at night comes out dark apart from the street lights.
+- **Traffic is light**: 20 to 40 cars spread over 750 m round you, so Blue Area looks quieter than it is.
+- **Traffic doesn't handle crossing junctions**: cars on lanes that cross can drive through each other in the middle. OSM turn restrictions aren't used either, so a car may turn where a real driver couldn't.
+- **Traffic cars follow their lane's line exactly**: they don't steer round anything, change lanes or overtake.
 
 ## Map data
 
@@ -143,4 +154,4 @@ npm run lint
 
 ## License
 
-Code: MIT (see [LICENSE](LICENSE)). Map data © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/); the derived map file in `public/map/` is under the ODbL too. The terrain file is adapted from Copernicus GLO-30 under its licence, with the notices above (see [public/map/LICENSE.md](public/map/LICENSE.md)).
+Code: MIT (see [LICENSE](LICENSE)). Map data © OpenStreetMap contributors, under the [ODbL](https://opendatacommons.org/licenses/odbl/); the derived map and lane files in `public/map/` are under the ODbL too. The terrain file is adapted from Copernicus GLO-30 under its licence, with the notices above (see [public/map/LICENSE.md](public/map/LICENSE.md)).

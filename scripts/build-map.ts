@@ -1,4 +1,5 @@
-// Build public/map/city.json from the pinned OpenStreetMap extract.
+// Build public/map/city.json from the pinned OpenStreetMap extract, and public/map/lanes.json, the
+// lane graph traffic drives on (worked out here once rather than on every phone at load).
 //
 //   node scripts/build-map.ts
 //
@@ -14,10 +15,12 @@ import { PIN, RAW } from "./fetch-osm.ts";
 import { checkExtract } from "./osm/overpass.ts";
 import { convert } from "./osm/convert.ts";
 import { checkPinned } from "./osm/pin.ts";
+import { buildLinks } from "../src/traffic/graph.ts";
 
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 export const CITY = join(root, "public", "map", "city.json");
 export const STATS = join(root, "reports", "map-stats.json");
+export const LANES = join(root, "public", "map", "lanes.json");
 const BUDGET_GZIP_BYTES = 3 * 1024 * 1024;
 
 function main(args: string[]): void {
@@ -34,12 +37,15 @@ function main(args: string[]): void {
   const gzipped = gzipSync(json).length;
   mkdirSync(dirname(CITY), { recursive: true });
   writeFileSync(CITY, json);
+  const lanes = JSON.stringify(buildLinks(city));
+  writeFileSync(LANES, lanes);
   mkdirSync(dirname(STATS), { recursive: true });
   writeFileSync(STATS, `${JSON.stringify({ ...stats, bytes, gzipBytes: gzipped }, null, 2)}\n`);
 
   console.log(`kept ${stats.kept.roads} roads, ${stats.kept.buildings} buildings, ${stats.kept.areas} areas from ${stats.input} ways`);
   for (const [reason, count] of Object.entries(stats.dropped)) console.log(`  dropped ${count}: ${reason}`);
   console.log(`${CITY}: ${bytes.toLocaleString()} bytes, ${gzipped.toLocaleString()} gzipped`);
+  console.log(`${LANES}: ${Buffer.byteLength(lanes).toLocaleString()} bytes, ${gzipSync(lanes).length.toLocaleString()} gzipped`);
   if (gzipped > BUDGET_GZIP_BYTES) {
     console.error(`over the ${BUDGET_GZIP_BYTES.toLocaleString()} byte gzip budget`);
     process.exitCode = 1;

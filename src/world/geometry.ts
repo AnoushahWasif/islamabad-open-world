@@ -7,6 +7,7 @@ import { ShapeUtils, Vector2 } from "three";
 import type { Building, City, Road, RoadKind } from "../map/schema.ts";
 import type { Terrain } from "../map/terrain.ts";
 import { addGround, areaFinder, meshHeightAt, TILE_SIZE } from "./ground.ts";
+import { addHead, addPool, addPost, type Lamp } from "./lamps.ts";
 import { BUILDING_COLOURS, ROAD_COLOURS, WALL_FOOT_SHADE, rgb } from "./palette.ts";
 import { MeshBuilder, pairs, toWorld, type MeshData } from "./mesh.ts";
 
@@ -134,7 +135,12 @@ export type Tile = {
   /** The terrain with parks, woods, grass and water painted on; empty without terrain. */
   ground: MeshData;
   roads: MeshData;
+  /** buildings and lamp posts */
   buildings: MeshData;
+  /** lamp heads, drawn unlit */
+  lamps: MeshData;
+  /** pools of light under the lamps, drawn added on top at night */
+  glow: MeshData;
 };
 
 function centreOf(flat: number[]): [number, number] {
@@ -146,15 +152,16 @@ function centreOf(flat: number[]): [number, number] {
 export const tileKey = ([e, n]: [number, number]) => `${Math.floor(e / TILE_SIZE)},${Math.floor(n / TILE_SIZE)}`;
 
 /** Every feature goes into the tile that holds its centre; each tile's features of one kind are
- * merged into a single mesh, so a tile costs three draw calls. With terrain, every tile the grid
- * touches gets its piece of ground, with the areas painted on. */
-export function buildTiles(city: City, terrain?: Terrain): Tile[] {
-  type Builders = { ground: MeshBuilder; roads: MeshBuilder; buildings: MeshBuilder };
+ * merged into a single mesh, so a tile costs three draw calls, two more at night where it has
+ * lamps. With terrain, every tile the grid touches gets its piece of ground, with the areas
+ * painted on. */
+export function buildTiles(city: City, terrain?: Terrain, lamps: readonly Lamp[] = []): Tile[] {
+  type Builders = { ground: MeshBuilder; roads: MeshBuilder; buildings: MeshBuilder; lamps: MeshBuilder; glow: MeshBuilder };
   const tiles = new Map<string, Builders>();
   const byKey = (key: string) => {
     let t = tiles.get(key);
     if (!t) {
-      t = { ground: new MeshBuilder(), roads: new MeshBuilder(), buildings: new MeshBuilder() };
+      t = { ground: new MeshBuilder(), roads: new MeshBuilder(), buildings: new MeshBuilder(), lamps: new MeshBuilder(), glow: new MeshBuilder() };
       tiles.set(key, t);
     }
     return t;
@@ -162,6 +169,14 @@ export function buildTiles(city: City, terrain?: Terrain): Tile[] {
   const ground: Ground = terrain ? (e, n) => meshHeightAt(terrain, e, n) : FLAT;
   for (const r of city.roads) addRoad(byKey(tileKey(centreOf(r.points))).roads, r, ground);
   for (const b of city.buildings) addBuilding(byKey(tileKey(centreOf(b.outline))).buildings, b, ground);
+  for (const l of lamps) {
+    const t = byKey(tileKey([l.east, l.north]));
+    const base = ground(l.east, l.north);
+    addPost(t.buildings, l, base);
+    addHead(t.lamps, l, base);
+    // just above the biggest road's height, so the pool lies on whichever road is under it
+    addPool(t.glow, l, base + ROAD_Y.trunk + 0.03);
+  }
   if (terrain) {
     const findArea = areaFinder(city.areas);
     const last = (start: number, count: number) => start + (count - 1) * terrain.spacing;
@@ -184,6 +199,8 @@ export function buildTiles(city: City, terrain?: Terrain): Tile[] {
         ground: t.ground.build(),
         roads: t.roads.build(),
         buildings: t.buildings.build(),
+        lamps: t.lamps.build(),
+        glow: t.glow.build(),
       };
     });
 }

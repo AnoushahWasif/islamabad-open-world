@@ -2,9 +2,11 @@
 
 import { MapError, validateCity, type City } from "./schema.ts";
 import { validateTerrain, type Terrain } from "./terrain.ts";
+import { validateLanes, type Link } from "../traffic/graph.ts";
 
 export const MAX_MAP_BYTES = 8 * 1024 * 1024; // the real city file is 1.4 MB
 export const MAX_TERRAIN_BYTES = 4 * 1024 * 1024; // the real terrain file is 0.3 MB
+export const MAX_LANES_BYTES = 1024 * 1024; // the real lanes file is 0.13 MB
 
 async function loadJson<T>(url: string, name: string, validate: (v: unknown) => T, fetchImpl: typeof fetch, maxBytes: number): Promise<T> {
   let res: Response;
@@ -29,6 +31,11 @@ async function loadJson<T>(url: string, name: string, validate: (v: unknown) => 
 
 export function loadCity(url: string, fetchImpl: typeof fetch = fetch, maxBytes = MAX_MAP_BYTES): Promise<City> {
   return loadJson(url, "map file", validateCity, fetchImpl, maxBytes);
+}
+
+/** The lane graph, checked against `city`. */
+export function loadLanes(url: string, city: City, fetchImpl: typeof fetch = fetch, maxBytes = MAX_LANES_BYTES): Promise<Link[]> {
+  return loadJson(url, "lanes file", (v) => validateLanes(v, city), fetchImpl, maxBytes);
 }
 
 export function loadTerrain(url: string, fetchImpl: typeof fetch = fetch, maxBytes = MAX_TERRAIN_BYTES): Promise<Terrain> {

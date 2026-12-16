@@ -12,6 +12,7 @@ import { buildWalls } from "./map/walls.ts";
 import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
+import { Minimap, toFind } from "./ui/minimap.ts";
 import { formatStats, smoothFps } from "./ui/overlay.ts";
 import { addAlbum, drawPostcard, PostcardPanel } from "./ui/postcard.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
@@ -84,6 +85,8 @@ async function start(app: HTMLElement): Promise<void> {
   menus.className = "menus";
   app.append(menus);
   const album = addAlbum(menus, landmarks, saves);
+  const minimap = new Minimap(app, city, bounds);
+  let unfound = toFind(landmarks, saves);
 
   // Postcards taken during a trial wait until it's over, so a card never covers the road mid-run.
   let trial: Trial | undefined;
@@ -168,6 +171,7 @@ async function start(app: HTMLElement): Promise<void> {
       const when = new Date();
       saves.take(found.id, when);
       album.update();
+      unfound = toFind(landmarks, saves);
       world.render(postcardView(car, found, track.walls, ground), car, pose, postcardZoom(car, found));
       void drawPostcard(canvas, found, when).then((blob) => {
         if (!blob) return;
@@ -183,6 +187,8 @@ async function start(app: HTMLElement): Promise<void> {
     else if (recorder.active) overlay.textContent = `Measuring, keep driving: ${Math.ceil(recorder.remaining)} s left`;
     else overlay.textContent = formatStats({ fps, ...stats });
     trials.update(trial, car.speed);
+    const next = gate && trial ? { at: gate, finish: trial.next === trial.route.gates.length - 1 } : undefined;
+    minimap.draw(car, next, unfound);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

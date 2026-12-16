@@ -4,9 +4,9 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** day 7 of 12: drive round central Islamabad and up into the Margalla Hills, and collect a postcard at each of eight landmarks, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** day 8 of 12: drive round central Islamabad and up into the Margalla Hills, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-![A new postcard of the Faisal Mosque over the game: the tent-shaped hall between four minarets, with its name, caption, date and Share, Download and Close buttons](docs/screenshots/day7-postcard.png)
+![A Jinnah Avenue time trial: the clock and gate count across the top, the amber post of the next gate on the horizon, the speed at the bottom and the round mini-map in the corner with the gate's dot on its rim](docs/screenshots/day8-trial.png)
 
 ## What it does so far
 
@@ -20,7 +20,7 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 | Q / E, Shift, drag | | down and up, faster, look around |
 | F | switch to the free camera | back to the car |
 
-The corner shows speed, frames per second, draw calls, triangles and tiles drawn.
+The top-left corner shows frames per second, draw calls, triangles and tiles drawn; the speed is at the bottom. Escape stops a time trial.
 
 - **The car is an arcade model** written for this game, not a physics engine. It runs at a fixed 60 steps a second, so it drives the same at any frame rate. Top speed is 33 m/s (about 120 km/h), reached in under 5 s, and braking from there takes about 30 m. Steering tightens less at speed, and a grip setting for rain (60% of dry) is already in place for the weather on day 9.
 - **Buildings are solid.** A glancing hit slides the car along the wall and a head-on hit bounces it back. The tests drive into walls at top speed from five angles, plus a 20 cm wall and a gap narrower than the car, and it never gets through.
@@ -30,7 +30,14 @@ The corner shows speed, frames per second, draw calls, triangles and tiles drawn
 - **Postcards.** Driving near one of eight landmarks takes its postcard: the game turns the camera from behind the car towards the landmark, rising over any hill in the way, zooms in, and adds the name, a one-line caption and the date. It can be shared with the phone's share sheet or downloaded as a PNG; nothing is uploaded. "Postcards n of 8" in the corner lists which are found.
 - **The eight landmarks:** Faisal Mosque, Pakistan Monument, Daman-e-Koh, Saidpur Village, Centaurus, Jinnah Avenue, F-9 Park and Lok Virsa, at their published coordinates. A test checks that a road runs well inside each one's trigger radius on the real map.
 - **Faisal Mosque and Pakistan Monument are modelled in code** (OSM has them only as outlines the converter doesn't fetch): the tent-shaped hall with four 88 m minarets, turned to face the qibla, and seven granite petals. The mosque is seen from outside only: its platform is solid, so the car can't drive into the grounds.
-- **Progress is saved on the device**, as which postcards were taken and when. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
+- **Time trials** on three routes:
+  - **Jinnah Avenue**, 7.7 km to D-Chowk
+  - **the Margalla climb** up Damn-i-koh Road, 3.7 km and 145 m of climb
+  - **Constitution Avenue**, 1.8 km
+
+  Start puts the car on the start line and counts down 3-2-1. An amber post marks the next gate and a green one the finish, and the finish card shows the time against your best. The clock counts game time, and each gate's time comes from where in the frame the car crossed it, so the result is the same at 30 or 144 fps. The tests drive every route with the real car and walls: 3:58.47, 2:23.67 and 1:00.78, without hitting a wall or leaving the road. Postcards taken during a run wait until it ends.
+- **A mini-map**, turned so the car points up, shows roads, parks and water within 450 m, the next gate (pinned to the rim when it's further) and the landmarks still to find. The map is drawn once at load. Each frame copies only the patch around the car, from an image kept off the GPU: with the CPU slowed 4x, that took the mini-map from 5.9 ms to 3.4 ms a frame.
+- **Progress is saved on the device**, as which postcards were taken and when, and the best time on each route. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
@@ -44,7 +51,7 @@ Measured on 15 December 2026:
 | Driving round Blue Area | 27 to 30 draw calls, 22k to 26k triangles, 17 tiles (budget: 150 draws, 300k triangles) |
 | Over the hills | 17 to 21 draw calls, 8k to 14k triangles |
 | Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
-| Download | JS 149 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
+| Download | JS 155 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 The phone number is still to come: it's measured on a real phone on day 5.
 
@@ -62,6 +69,9 @@ Limits right now:
 - **The monument's petals are flat bands.** From some angles only two show, and it reads as a V.
 - **A postcard can be taken only once,** and the picture itself isn't kept: the save holds which landmarks were found, not the images. Clearing the browser's site data starts over.
 - **The card opens in the middle of the screen while the car keeps rolling.** On a landscape phone it fits between the steering pads and the pedals.
+- **Gates are circles 25 m across the road.** Between gates the car can leave the road and cut across open ground; only the gates themselves have to be passed, in order.
+- **Only the best time is kept**, with no splits and no ghost car to race. The clock keeps running in the free camera.
+- **The mini-map has no buildings** and one fixed zoom.
 
 ## Map data
 

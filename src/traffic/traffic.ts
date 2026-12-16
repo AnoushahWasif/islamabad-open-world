@@ -7,8 +7,8 @@ import type { Car } from "../car/car.ts";
 import { pointOn, type Lane } from "./graph.ts";
 
 export const SPAWN_NEAR = 150; // m: closer than this a car would appear right next to the player
-export const SPAWN_FAR = 500;
-export const DESPAWN = 650; // m: past this a car is removed, once the camera can't see it
+export const SPAWN_FAR = 700; // m: past 80% of a clear day's fog, so cars can appear far up the road ahead
+export const DESPAWN = 750; // m: past this a car is removed, once the camera can't see it
 export const MIN_GAP = 8; // m between a car's centre and the one ahead, standing still
 const TIME_GAP = 1.4; // s of road kept free ahead at speed
 const ACCEL = 2.5; // m/s²
@@ -23,8 +23,9 @@ export type TrafficCar = { id: number; lane: number; s: number; speed: number; n
 
 export type Traffic = { cars: TrafficCar[]; nextId: number; seed: number };
 
-/** Where the camera is and what it can see: a car is "in view" if it's within the fog distance
- * and inside the camera's horizontal view, with some margin. */
+/** Where the camera is and what it can see: a car is "in view" if it's within `distance` and
+ * inside the camera's horizontal view. The game passes 80% of the fog distance: further out a car
+ * is a few pixels wide and mostly faded, so it can appear there without being seen to. */
 export type Sight = { east: number; north: number; yaw: number; halfAngle: number; distance: number };
 
 export const COLOURS = 6; // how many paint colours the renderer has

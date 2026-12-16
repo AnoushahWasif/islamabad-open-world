@@ -13,3 +13,10 @@ export function verticalFov(aspect: number): number {
   const needed = deg(2 * Math.atan(Math.tan(rad(MIN_SIDEWAYS) / 2) / aspect));
   return Math.min(MAX_FOV, Math.max(FOV, needed));
 }
+
+/** Half the horizontal view angle, in radians, for a screen shape: what the camera can see to
+ * either side of straight ahead. */
+export function horizontalHalf(aspect: number): number {
+  const a = aspect > 0 && Number.isFinite(aspect) ? aspect : 16 / 9;
+  return Math.atan(Math.tan(rad(verticalFov(a)) / 2) * a);
+}

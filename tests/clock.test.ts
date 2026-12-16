@@ -1,21 +1,11 @@
 import { describe, expect, it } from "vitest";
 
-import { advance, DAY_SECONDS, declination, formatClock, skyFor, START_HOUR, sunAt } from "../src/game/clock.ts";
+import { advance, DAY_SECONDS, declination, formatClock, presets, skyFor, START_HOUR, sunAt, sunTimes } from "../src/game/clock.ts";
 
 const december = declination(new Date(Date.UTC(2026, 11, 16, 12)));
 const june = declination(new Date(Date.UTC(2026, 5, 21, 12)));
 
-/** The clock time the sun crosses `elevation` (the sun's top edge at the horizon is -0.833°), going
- * up in the morning or down in the evening, found by halving the interval. */
-function crossing(decl: number, from: number, to: number, elevation = -0.833): number {
-  const sign = Math.sign(sunAt(to, decl).elevation - sunAt(from, decl).elevation);
-  for (let i = 0; i < 40; i++) {
-    const mid = (from + to) / 2;
-    if ((sunAt(mid, decl).elevation - elevation) * sign < 0) from = mid;
-    else to = mid;
-  }
-  return (from + to) / 2;
-}
+const length = (decl: number) => sunTimes(decl).set - sunTimes(decl).rise;
 
 describe("advance", () => {
   it("runs a whole game day in DAY_SECONDS", () => {
@@ -56,8 +46,7 @@ describe("the sun over Islamabad", () => {
   });
 
   it("rises and sets within 10 minutes of the published times for 16 December (07:06, 17:01)", () => {
-    const rise = crossing(december, 4, 12);
-    const set = crossing(december, 12, 20);
+    const { rise, set } = sunTimes(december);
     expect(Math.abs(rise - (7 + 6 / 60)) * 60).toBeLessThan(10);
     expect(Math.abs(set - (17 + 1 / 60)) * 60).toBeLessThan(10);
   });
@@ -84,7 +73,21 @@ describe("the sun over Islamabad", () => {
   });
 
   it("gives longer days in June than in December", () => {
-    expect(crossing(june, 12, 22) - crossing(june, 2, 12)).toBeGreaterThan(crossing(december, 12, 20) - crossing(december, 4, 12) + 3);
+    // about 14 h 20 min against 9 h 55 min
+    expect(length(june) - length(december)).toBeGreaterThan(4);
+  });
+
+  it("offers morning and evening in the low light whatever the season, and night after dark", () => {
+    for (const decl of [december, june, 0]) {
+      const [morning, noon, evening, night] = presets(decl).map(([, h]) => h);
+      expect([morning, noon, evening, night]).toEqual([...[morning, noon, evening, night]].sort((a, b) => (a ?? 0) - (b ?? 0)));
+      for (const h of [morning, evening]) {
+        const e = sunAt(h ?? 0, decl).elevation;
+        expect(e).toBeGreaterThan(5);
+        expect(e).toBeLessThan(15);
+      }
+      expect(sunAt(night ?? 0, decl).elevation).toBeLessThan(-12);
+    }
   });
 
   it("always points the sun direction one unit long", () => {
@@ -102,7 +105,7 @@ describe("skyFor", () => {
   it("is day blue at noon and dark at night, with the street lights off and on", () => {
     expect(at(40).sky).toBe(0xbfd8ea);
     expect(at(40).night).toBe(0);
-    expect(at(-30).sky).toBe(0x0d1522);
+    expect(at(-30).sky).toBe(0x0f1828);
     expect(at(-30).night).toBe(1);
   });
 

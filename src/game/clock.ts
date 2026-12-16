@@ -54,6 +54,34 @@ export function sunAt(hour: number, decl: number): Sun {
   return { elevation: Math.asin(Math.max(-1, Math.min(1, up))) / RAD, towards: [east / length, north / length, up / length] };
 }
 
+const RISE_SET = -0.833; // degrees: the sun's top edge on the horizon, refraction included
+
+/** Clock times of sunrise and sunset for a declination, found by halving the interval. */
+export function sunTimes(decl: number): { rise: number; set: number } {
+  const cross = (from: number, to: number) => {
+    const rising = sunAt(to, decl).elevation > sunAt(from, decl).elevation;
+    for (let i = 0; i < 40; i++) {
+      const mid = (from + to) / 2;
+      if (sunAt(mid, decl).elevation < RISE_SET === rising) from = mid;
+      else to = mid;
+    }
+    return (from + to) / 2;
+  };
+  return { rise: cross(0, 12), set: cross(12, 24) };
+}
+
+/** Times the player can jump to, for the day: morning and evening an hour into and before the low
+ * light, so they look right in December and June alike. */
+export function presets(decl: number): [label: string, hour: number][] {
+  const { rise, set } = sunTimes(decl);
+  return [
+    ["Morning", rise + 1],
+    ["Noon", 12],
+    ["Evening", set - 1],
+    ["Night", Math.min(23.5, set + 3)],
+  ];
+}
+
 /** What the scene needs from the time of day. Colours are 0xRRGGBB. */
 export type Sky = {
   sky: number;
@@ -67,9 +95,11 @@ type Key = { at: number; sky: number; sunColour: number; ambientSky: number; amb
 
 /** The look at a few sun heights (degrees); between them, colours and strengths blend. */
 const KEYS: readonly Key[] = [
-  { at: -12, sky: 0x0d1522, sunColour: 0xffb46b, ambientSky: 0x5a6a99, ambientGround: 0x2a2a35, ambient: 0.35 },
-  { at: -5, sky: 0x46557a, sunColour: 0xffb46b, ambientSky: 0x8090c0, ambientGround: 0x4a4550, ambient: 0.55 },
-  { at: 2, sky: 0xe8b48c, sunColour: 0xffb46b, ambientSky: 0xd9c4b0, ambientGround: 0x8a7a66, ambient: 0.85 },
+  // moonlight: dark, but roads and buildings still read apart, or nobody could drive at night
+  { at: -12, sky: 0x0f1828, sunColour: 0xffb46b, ambientSky: 0x7385bb, ambientGround: 0x3a3a48, ambient: 0.55 },
+  { at: -5, sky: 0x46557a, sunColour: 0xffb46b, ambientSky: 0x8f9cc8, ambientGround: 0x55505a, ambient: 0.7 },
+  // a flat-coloured sky can't be blue overhead and orange at the horizon, so it's a pale mix
+  { at: 2, sky: 0xd9c6b6, sunColour: 0xffb46b, ambientSky: 0xe0d0c0, ambientGround: 0x9a8a74, ambient: 0.95 },
   { at: 15, sky: 0xbfd8ea, sunColour: 0xfff1d6, ambientSky: 0xdbe9f4, ambientGround: 0xb9a98a, ambient: 1.2 },
 ];
 

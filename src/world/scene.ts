@@ -59,8 +59,9 @@ function carModel(): Group {
 export type CarPose = { up: number; pitch: number; roll: number };
 
 export type World = {
-  /** `pose` is the ground height under the car and its tilt there. */
-  render(view: View, car: Car | undefined, pose: CarPose): { drawCalls: number; triangles: number; tiles: number };
+  /** `pose` is the ground height under the car and its tilt there. `zoom` above 1 narrows the
+   * view for this frame only, like a longer lens (postcards use it). */
+  render(view: View, car: Car | undefined, pose: CarPose, zoom?: number): { drawCalls: number; triangles: number; tiles: number };
   resize(): void;
   device(): Device;
 };
@@ -121,7 +122,13 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   scene.add(carMesh);
 
   return {
-    render(view, car, pose) {
+    render(view, car, pose, zoom = 1) {
+      const fov = verticalFov(camera.aspect);
+      const lens = Number.isFinite(zoom) && zoom > 1 ? fov / zoom : fov;
+      if (camera.fov !== lens) {
+        camera.fov = lens;
+        camera.updateProjectionMatrix();
+      }
       const [e, n, up] = view.eye;
       camera.position.set(e, up, -n);
       camera.lookAt(view.target[0], view.target[2], -view.target[1]);

@@ -193,3 +193,12 @@ export function finishNote(time: number, previousBest: number | undefined): stri
   if (time === previousBest) return `Level with your best, ${formatTime(previousBest)}.`;
   return `Off your best (${formatTime(previousBest)}) ${by}.`;
 }
+
+/** Where to stand the gate's post as seen from `from`: on the gate, or `max` metres towards it when
+ * it's further than the camera draws. `exact` is false for the stand-in, which gets no ring. */
+export function markerSpot(from: Point, gate: Point, max: number): { at: Point; exact: boolean } {
+  const d = Math.hypot(gate[0] - from[0], gate[1] - from[1]);
+  if (!(d > max) || !Number.isFinite(d)) return { at: gate, exact: true };
+  const k = max / d;
+  return { at: [from[0] + (gate[0] - from[0]) * k, from[1] + (gate[1] - from[1]) * k], exact: false };
+}

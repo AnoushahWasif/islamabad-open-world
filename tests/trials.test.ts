@@ -14,6 +14,7 @@ import {
   finishNote,
   formatTime,
   gateLabel,
+  markerSpot,
   GATE_RADIUS,
   placeRoutes,
   ROUTES,
@@ -173,6 +174,24 @@ describe("HUD text", () => {
     [245.5, 240, "Off your best (4:00.00) by 5.50 s."],
   ])("notes a %s s run against a best of %s", (time, best, note) => {
     expect(finishNote(time, best)).toBe(note);
+  });
+});
+
+describe("markerSpot", () => {
+  it("stands the post on a gate in sight", () => {
+    expect(markerSpot([0, 0], [0, 500], 800)).toEqual({ at: [0, 500], exact: true });
+    expect(markerSpot([0, 0], [0, 800], 800)).toEqual({ at: [0, 800], exact: true });
+  });
+
+  it("brings a far gate's post in to the drawing distance, in the right direction", () => {
+    const { at, exact } = markerSpot([100, 100], [100 + 600, 100 + 800], 800);
+    expect(exact).toBe(false);
+    expect(at[0]).toBeCloseTo(100 + 480, 9);
+    expect(at[1]).toBeCloseTo(100 + 640, 9);
+  });
+
+  it("falls back to the gate itself for a broken position", () => {
+    expect(markerSpot([Number.NaN, 0], [0, 900], 800)).toEqual({ at: [0, 900], exact: true });
   });
 });
 

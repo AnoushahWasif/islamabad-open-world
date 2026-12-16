@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
 
-import { MAX_SAVE_BYTES, parseProgress, SAVE_KEY, SAVE_VERSION, Saves, serialise } from "../src/game/save.ts";
+import { MAX_BEST, MAX_SAVE_BYTES, parseProgress, SAVE_KEY, SAVE_VERSION, Saves, serialise } from "../src/game/save.ts";
 
 const known = new Set(["faisal-mosque", "centaurus"]);
+const routes = new Set(["jinnah-avenue", "margalla-climb"]);
 const when = "2026-12-16T10:30:00.000Z";
 const save = (postcards: unknown, version: unknown = SAVE_VERSION) => JSON.stringify({ version, postcards });
 
@@ -71,8 +72,38 @@ describe("parseProgress", () => {
   });
 
   it("round-trips through serialise", () => {
-    const p = parseProgress(save({ "faisal-mosque": when, centaurus: when }), known);
-    expect(parseProgress(serialise(p), known)).toEqual(p);
+    const raw = JSON.stringify({ version: 1, postcards: { "faisal-mosque": when, centaurus: when }, bests: { "jinnah-avenue": 238.47 } });
+    const p = parseProgress(raw, known, routes);
+    expect(p.bests.get("jinnah-avenue")).toBe(238.47);
+    expect(parseProgress(serialise(p), known, routes)).toEqual(p);
+  });
+});
+
+describe("parseProgress: best times", () => {
+  const withBests = (bests: unknown) => JSON.stringify({ version: 1, postcards: { centaurus: when }, bests });
+
+  it("loads a save from before best times with none, keeping its postcards", () => {
+    const p = parseProgress(save({ centaurus: when }), known, routes);
+    expect(p.bests.size).toBe(0);
+    expect(p.postcards.size).toBe(1);
+  });
+
+  it.each([0, -5, MAX_BEST + 1, Number.MAX_VALUE, "238.4", null, [238], { s: 238 }])("drops the time %j", (bad) => {
+    expect(parseProgress(withBests({ "jinnah-avenue": bad }), known, routes).bests.size).toBe(0);
+  });
+
+  it("drops routes it doesn't know, and a bests field that isn't an object, without losing postcards", () => {
+    expect([...parseProgress(withBests({ "jinnah-avenue": 240, "moon-run": 1 }), known, routes).bests.keys()]).toEqual(["jinnah-avenue"]);
+    for (const bad of [[240], "fast", 7, null]) {
+      const p = parseProgress(withBests(bad), known, routes);
+      expect(p.bests.size).toBe(0);
+      expect(p.postcards.size).toBe(1);
+    }
+  });
+
+  it("doesn't take NaN or Infinity written as big numbers", () => {
+    // JSON has no NaN; 1e999 parses to Infinity
+    expect(parseProgress(`{"version":1,"postcards":{},"bests":{"jinnah-avenue":1e999}}`, known, routes).bests.size).toBe(0);
   });
 });
 
@@ -109,6 +140,31 @@ describe("Saves", () => {
     const saves = new Saves(store, known);
     expect(() => saves.take("centaurus", new Date(when))).not.toThrow();
     expect(saves.has("centaurus")).toBe(true);
+    expect(saves.persistent).toBe(false);
+  });
+
+  it("keeps a best time only when it beats the last, and saves it", () => {
+    const store = new FakeStore();
+    const saves = new Saves(store, known, routes);
+    expect(saves.record("jinnah-avenue", 250)).toBe(true);
+    expect(saves.record("jinnah-avenue", 260)).toBe(false);
+    expect(saves.record("jinnah-avenue", 250)).toBe(false); // a tie isn't a new best
+    expect(saves.record("jinnah-avenue", 240.12345)).toBe(true);
+    expect(new Saves(store, known, routes).best("jinnah-avenue")).toBe(240.123);
+  });
+
+  it.each([0, -1, Number.NaN, Infinity, MAX_BEST + 1])("never records a time of %s", (t) => {
+    const saves = new Saves(new FakeStore(), known, routes);
+    expect(saves.record("jinnah-avenue", t)).toBe(false);
+    expect(saves.best("jinnah-avenue")).toBeUndefined();
+  });
+
+  it("still reports a new best when storage is full", () => {
+    const store = new FakeStore();
+    store.failSet = true;
+    const saves = new Saves(store, known, routes);
+    expect(saves.record("margalla-climb", 150)).toBe(true);
+    expect(saves.best("margalla-climb")).toBe(150);
     expect(saves.persistent).toBe(false);
   });
 

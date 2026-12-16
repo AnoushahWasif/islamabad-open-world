@@ -8,7 +8,7 @@ import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
 import { finishNote, GATE_RADIUS, markerSpot, placeRoutes, startPose, startTrial, stepTrial, type Trial } from "./game/trials.ts";
 import { BOX } from "./map/area.ts";
-import { loadCity, loadTerrain } from "./map/load.ts";
+import { loadCity, loadLanes, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
 import { buildWalls } from "./map/walls.ts";
 import { ClockUi } from "./ui/clock.ts";
@@ -24,6 +24,9 @@ import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
 import { VIEW_DISTANCE } from "./world/culling.ts";
+import { lanesFrom, type Lane } from "./traffic/graph.ts";
+import { bump, placeCars, spotsFor, startTraffic, stepTraffic } from "./traffic/traffic.ts";
+import { horizontalHalf } from "./world/fov.ts";
 import { lampSpots } from "./world/lamps.ts";
 import { buildLandmarks } from "./world/landmarks.ts";
 import { createWorld } from "./world/scene.ts";
@@ -50,6 +53,18 @@ async function start(app: HTMLElement): Promise<void> {
     status.classList.add("error");
     return;
   }
+
+  // Traffic is extra: if its file won't load or doesn't fit the map, the game runs without it.
+  let lanes: Lane[] = [];
+  try {
+    lanes = lanesFrom(city, await loadLanes(`${import.meta.env.BASE_URL}map/lanes.json`, city));
+  } catch {
+    lanes = [];
+  }
+  const spots = spotsFor(lanes);
+  const traffic = startTraffic(Date.now() >>> 0);
+  // the architecture's budget: about 20 cars on phones, more on laptops
+  const trafficCap = navigator.maxTouchPoints > 0 ? 20 : 40;
 
   const [west, south] = project({ lat: BOX.south, lon: BOX.west });
   const [east, north] = project({ lat: BOX.north, lon: BOX.east });
@@ -167,7 +182,8 @@ async function start(app: HTMLElement): Promise<void> {
     weatherTime += run.steps * DT;
     const kind: Kind = mode === "changing" ? changing(weatherTime) : mode;
     conditions = approach(conditions, target(kind), run.steps * DT);
-    world.light(weathered(skyFor(sunAt(hour, decl)), conditions));
+    const sky = weathered(skyFor(sunAt(hour, decl)), conditions);
+    world.light(sky);
     clock.update(hour, kind);
     if (trial && !trial.finished) {
       trial = stepTrial(trial, before, [car.east, car.north], run.steps * DT);
@@ -191,6 +207,30 @@ async function start(app: HTMLElement): Promise<void> {
     } else {
       cameraYaw = followYaw(cameraYaw, car.yaw, dt);
       view = chaseView(car, cameraYaw, track.walls, ground);
+    }
+    if (lanes.length > 0) {
+      car = bump(car, placeCars(traffic, lanes));
+      // what the camera sees, so new cars only ever appear out of it
+      const [ex, ny] = [view.target[0] - view.eye[0], view.target[1] - view.eye[1]];
+      const sight = {
+        east: view.eye[0],
+        north: view.eye[1],
+        yaw: Math.atan2(ex, ny),
+        halfAngle: horizontalHalf(canvas.clientWidth / Math.max(1, canvas.clientHeight)) + 0.15,
+        // at 80% of the fog distance a car is a few faded pixels, so it may appear past that
+        distance: VIEW_DISTANCE * sky.view * 0.8,
+      };
+      stepTraffic(traffic, { lanes, spots, player: car, sight, cap: trafficCap, dt: run.steps * DT });
+      world.traffic(
+        placeCars(traffic, lanes).map((p) => ({
+          id: p.car.id,
+          east: p.east,
+          north: p.north,
+          up: ground(p.east, p.north) + ROAD_Y[lanes[p.car.lane]?.kind ?? "track"],
+          yaw: p.yaw,
+          colour: p.car.colour,
+        })),
+      );
     }
     const tilt = slope(ground, car.east, car.north, car.yaw);
     // Roads sit a little above the drawn ground (see ROAD_Y), so the car rides at road level.

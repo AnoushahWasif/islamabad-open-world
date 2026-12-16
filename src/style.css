@@ -382,8 +382,9 @@ canvas {
     bottom: calc(124px + env(safe-area-inset-bottom));
   }
 
-  /* the credit wraps onto two lines here */
-  .touch .trial-hud {
+  /* the credit wraps onto two lines here, so the clock and the menus start under it */
+  .touch .trial-hud,
+  .touch .menus {
     top: calc(112px + env(safe-area-inset-top));
   }
 }

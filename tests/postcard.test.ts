@@ -2,7 +2,25 @@ import { describe, expect, it } from "vitest";
 
 import type { Car } from "../src/car/car.ts";
 import type { Placed } from "../src/game/landmarks.ts";
-import { albumLabel, bandHeight, DEFAULT_FOCUS, fileName, FOCUS, formatDate, layout, MAX_WIDTH, MIN_WIDTH, postcardView, shareMethod, wrap } from "../src/game/postcard.ts";
+import {
+  albumLabel,
+  bandHeight,
+  CLEARANCE,
+  DEFAULT_FOCUS,
+  fileName,
+  FOCUS,
+  formatDate,
+  heightToSee,
+  layout,
+  MAX_RISE,
+  MAX_WIDTH,
+  MIN_WIDTH,
+  postcardView,
+  postcardZoom,
+  shareMethod,
+  wrap,
+  ZOOM,
+} from "../src/game/postcard.ts";
 import { buildWalls } from "../src/map/walls.ts";
 import type { Building } from "../src/map/schema.ts";
 
@@ -38,9 +56,41 @@ describe("postcardView", () => {
     expect(postcardView(car, mosque, open, hill).eye[2]).toBeGreaterThan(520);
   });
 
+  it("rises over a hill between the car and the landmark, so the line of sight clears it", () => {
+    const ridge = (_e: number, n: number) => (n > 90 && n < 110 ? 530 : 500); // 30 m ridge halfway
+    const v = postcardView(car, mosque, open, ridge);
+    for (let t = 0.05; t < 0.9; t += 0.05) {
+      const n = v.eye[1] + (v.target[1] - v.eye[1]) * t;
+      const line = v.eye[2] + (v.target[2] - v.eye[2]) * t;
+      expect(line).toBeGreaterThanOrEqual(ridge(0, n) + CLEARANCE - 1e-9);
+    }
+    // and no higher than it has to: flat ground leaves the chase camera's height alone
+    expect(postcardView(car, mosque, open, flat).eye[2]).toBe(503);
+  });
+
+  it("stops rising at MAX_RISE for a mountain in the way", () => {
+    const wall = (_e: number, n: number) => (n > 90 && n < 110 ? 2000 : 500);
+    expect(postcardView(car, mosque, open, wall).eye[2]).toBe(503 + MAX_RISE);
+  });
+
+  it("works out the height to see over a hill directly", () => {
+    // a 10 m bump halfway along a 100 m line to a target at 0: the eye must be at 2 * (10 + 2)
+    const bump = (e: number) => (Math.abs(e - 50) < 1 ? 10 : 0);
+    expect(heightToSee([0, 0, 0], [100, 0, 0], bump)).toBeCloseTo(24, 6);
+  });
+
   it("still makes a view standing right on the landmark's point", () => {
     const v = postcardView({ ...car, north: 200 }, mosque, open, flat);
     expect([...v.eye, ...v.target].every(Number.isFinite)).toBe(true);
+  });
+});
+
+describe("postcardZoom", () => {
+  it("zooms in more the further the landmark is, within limits", () => {
+    expect(postcardZoom({ east: 0, north: 0 }, { east: 0, north: 160 })).toBe(2);
+    expect(postcardZoom({ east: 0, north: 0 }, { east: 0, north: 10 })).toBe(ZOOM.min);
+    expect(postcardZoom({ east: 0, north: 0 }, { east: 0, north: 5000 })).toBe(ZOOM.max);
+    expect(postcardZoom({ east: Number.NaN, north: 0 }, { east: 0, north: 0 })).toBe(ZOOM.min);
   });
 });
 

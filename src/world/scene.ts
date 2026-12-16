@@ -5,6 +5,7 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  AdditiveBlending,
   Color,
   CylinderGeometry,
   DirectionalLight,
@@ -19,6 +20,7 @@ import {
   PlaneGeometry,
   RingGeometry,
   Scene,
+  SpotLight,
   WebGLRenderer,
 } from "three";
 
@@ -45,20 +47,34 @@ function geometry(m: MeshData): BufferGeometry {
   return g;
 }
 
-/** A plain car built from boxes, nose towards -z (north) so turning it by -yaw points it along yaw. */
-function carModel(): Group {
+/** A plain car built from boxes, nose towards -z (north) so turning it by -yaw points it along yaw.
+ * The head and tail lamps are unlit, so they show at night. */
+function carModel(): { car: Group; lamps: MeshBasicMaterial[] } {
   const car = new Group();
-  const part = (w: number, h: number, l: number, y: number, z: number, colour: number) => {
-    const m = new Mesh(new BoxGeometry(w, h, l), new MeshLambertMaterial({ color: colour }));
-    m.position.set(0, y, z);
+  const part = (w: number, h: number, l: number, x: number, y: number, z: number, material: MeshLambertMaterial | MeshBasicMaterial) => {
+    const m = new Mesh(new BoxGeometry(w, h, l), material);
+    m.position.set(x, y, z);
     car.add(m);
   };
-  part(1.8, 0.7, 4.2, 0.55, 0, 0x2f7d6d); // body
-  part(1.6, 0.55, 2.1, 1.17, 0.3, 0x24323a); // cabin, set back
-  part(1.9, 0.5, 0.5, 0.35, -1.45, 0x1b1b1b); // front wheels
-  part(1.9, 0.5, 0.5, 0.35, 1.35, 0x1b1b1b); // rear wheels
-  return car;
+  const paint = (colour: number) => new MeshLambertMaterial({ color: colour });
+  part(1.8, 0.7, 4.2, 0, 0.55, 0, paint(0x2f7d6d)); // body
+  part(1.6, 0.55, 2.1, 0, 1.17, 0.3, paint(0x24323a)); // cabin, set back
+  part(1.9, 0.5, 0.5, 0, 0.35, -1.45, paint(0x1b1b1b)); // front wheels
+  part(1.9, 0.5, 0.5, 0, 0.35, 1.35, paint(0x1b1b1b)); // rear wheels
+  const head = new MeshBasicMaterial({ color: HEADLAMP });
+  const tail = new MeshBasicMaterial({ color: TAIL_LAMP });
+  for (const x of [-0.6, 0.6]) {
+    part(0.4, 0.16, 0.05, x, 0.7, -2.11, head);
+    part(0.4, 0.16, 0.05, x, 0.7, 2.11, tail);
+  }
+  return { car, lamps: [head, tail] };
 }
+
+const HEADLAMP = 0xfff4d6;
+const TAIL_LAMP = 0xd11f1f;
+const HEADLIGHT = 900; // candela-ish: lights the road for a few tens of metres
+/** How bright unlit lamps look by day, against 1 at night. */
+const DAY_LAMP = 0.35;
 
 export type CarPose = { up: number; pitch: number; roll: number };
 
@@ -137,12 +153,28 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
     ground: new MeshLambertMaterial({ vertexColors: true }),
     roads: flat(-2),
     buildings: new MeshLambertMaterial({ vertexColors: true }),
+    lamps: new MeshBasicMaterial({ vertexColors: true }),
+    // light pools add to what's under them, so they brighten the road without hiding it
+    glow: new MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      blending: AdditiveBlending,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4,
+    }),
   };
+  let night = 0;
 
   const placed = tiles.map((tile) => {
-    const meshes = (["ground", "roads", "buildings"] as const)
+    const meshes = (["ground", "roads", "buildings", "lamps", "glow"] as const)
       .filter((layer) => tile[layer].indices.length > 0)
-      .map((layer) => new Mesh(geometry(tile[layer]), materials[layer]));
+      .map((layer) => {
+        const m = new Mesh(geometry(tile[layer]), materials[layer]);
+        m.userData.glow = layer === "glow";
+        return m;
+      });
     for (const m of meshes) scene.add(m);
     return { centre: tile.centre, meshes };
   });
@@ -152,8 +184,12 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   }
 
   const camera = new PerspectiveCamera(FOV, 1, 0.5, VIEW_DISTANCE + 200);
-  const carMesh = carModel();
+  const { car: carMesh, lamps: carLamps } = carModel();
   scene.add(carMesh);
+  // On the scene, not the car: hiding the car would otherwise change the number of lights, and
+  // three.js rebuilds every shader when that changes. By day its strength is simply 0.
+  const headlight = new SpotLight(HEADLAMP, 0, 70, 0.45, 0.6, 1.5);
+  scene.add(headlight, headlight.target);
   const gate = gateMarker();
   scene.add(gate.group);
 
@@ -173,12 +209,15 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
         carMesh.position.set(car.east, pose.up, -car.north);
         // turn to the heading first, then nose up/down, then lean: positive roll lifts the right side
         carMesh.rotation.set(pose.pitch, -car.yaw, pose.roll, "YXZ");
+        const [he, hn] = [Math.sin(car.yaw), Math.cos(car.yaw)];
+        headlight.position.set(car.east + he * 2, pose.up + 0.8, -(car.north + hn * 2));
+        headlight.target.position.set(car.east + he * 25, pose.up - 1, -(car.north + hn * 25));
       }
       let shown = 0;
       for (const p of placed) {
         const visible = tileInView([e, n], p.centre);
         if (visible) shown++;
-        for (const m of p.meshes) m.visible = visible;
+        for (const m of p.meshes) m.visible = visible && (!m.userData.glow || night > 0.01);
       }
       renderer.render(scene, camera);
       return { drawCalls: renderer.info.render.calls, triangles: renderer.info.render.triangles, tiles: shown };
@@ -194,6 +233,12 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       // a directional light shines from its position towards the origin; map (e, n, up) is (e, up, -n)
       const [e, n, up] = sky.sun.towards;
       sun.position.set(e, up, -n);
+      night = Number.isFinite(sky.night) ? Math.min(1, Math.max(0, sky.night)) : 0;
+      const lamp = DAY_LAMP + (1 - DAY_LAMP) * night;
+      materials.lamps.color.setScalar(lamp);
+      for (const m of carLamps) m.color.setHex(m === carLamps[0] ? HEADLAMP : TAIL_LAMP).multiplyScalar(lamp);
+      materials.glow.opacity = night;
+      headlight.intensity = HEADLIGHT * night;
     },
     mark(marker) {
       gate.group.visible = marker !== undefined && [marker.east, marker.north, marker.up, marker.radius].every(Number.isFinite);

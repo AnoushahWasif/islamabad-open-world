@@ -448,3 +448,29 @@ canvas {
     padding: 8px;
   }
 }
+
+/* The mini-map: bottom left on a desktop; on a phone, on the right under the credit and above the
+   pedals, where nothing else goes. */
+.minimap {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  width: 160px;
+  height: 160px;
+  pointer-events: none;
+}
+
+.touch .minimap {
+  left: auto;
+  bottom: auto;
+  top: calc(92px + env(safe-area-inset-top));
+  right: calc(12px + env(safe-area-inset-right));
+  width: 120px;
+  height: 120px;
+}
+
+@media (max-width: 480px) {
+  .touch .minimap {
+    top: calc(160px + env(safe-area-inset-top));
+  }
+}

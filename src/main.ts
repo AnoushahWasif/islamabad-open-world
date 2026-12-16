@@ -1,7 +1,9 @@
 import { runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
-import { place } from "./game/landmarks.ts";
+import { place, reached } from "./game/landmarks.ts";
+import { postcardView, postcardZoom } from "./game/postcard.ts";
+import { deviceStorage, Saves } from "./game/save.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
@@ -10,6 +12,7 @@ import { addCredits } from "./ui/credits.ts";
 import { listen } from "./ui/input.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
 import { formatSpeed, formatStats, smoothFps } from "./ui/overlay.ts";
+import { addAlbum, drawPostcard, PostcardPanel } from "./ui/postcard.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles, ROAD_Y } from "./world/geometry.ts";
@@ -71,6 +74,10 @@ async function start(app: HTMLElement): Promise<void> {
   hint.textContent = "W/S or arrows: drive and brake · A/D: steer · Space: handbrake · F: free camera";
   app.append(overlay, hint);
 
+  const saves = new Saves(deviceStorage(), new Set(landmarks.map((l) => l.id)));
+  const album = addAlbum(app, landmarks, saves);
+  const postcard = new PostcardPanel(app);
+
   const input = listen(canvas);
   const pads = addTouchPads(app);
   let car = spawn(city, START);
@@ -104,6 +111,17 @@ async function start(app: HTMLElement): Promise<void> {
     const tilt = slope(ground, car.east, car.north, car.yaw);
     // Roads sit a little above the drawn ground (see ROAD_Y), so the car rides at road level.
     const pose = { up: ground(car.east, car.north) + ROAD_Y.track, pitch: Math.atan(tilt.grade), roll: Math.atan(tilt.side) };
+    const found = reached(landmarks, car.east, car.north, saves);
+    if (found) {
+      // Render the postcard's view and copy it before the frame's own view is drawn over it.
+      const when = new Date();
+      saves.take(found.id, when);
+      album.update();
+      world.render(postcardView(car, found, track.walls, ground), car, pose, postcardZoom(car, found));
+      void drawPostcard(canvas, found, when).then((blob) => {
+        if (blob) postcard.show(blob, found, saves.persistent);
+      });
+    }
     const stats = world.render(view, car, pose);
     fps = smoothFps(fps, dt);
     const summary = recorder.add({ dt, ...stats });

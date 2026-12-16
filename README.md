@@ -4,9 +4,9 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** day 6 of 12: drive round central Islamabad and up into the Margalla Hills, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** day 7 of 12: drive round central Islamabad and up into the Margalla Hills, and collect a postcard at each of eight landmarks, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-![The Margalla Hills from the free camera: green ridges rising out of the haze, with the buildings at Daman-e-Koh on top](docs/screenshots/day6-hills.png)
+![A new postcard of the Faisal Mosque over the game: the tent-shaped hall between four minarets, with its name, caption, date and Share, Download and Close buttons](docs/screenshots/day7-postcard.png)
 
 ## What it does so far
 
@@ -27,6 +27,10 @@ The corner shows speed, frames per second, draw calls, triangles and tiles drawn
 - **The chase camera** swings round after the car with a short lag, and comes in front of a building rather than going inside it.
 - **The ground has real heights**, from the Copernicus GLO-30 elevation model: 507 m at the lowest point of the map, 1,054 m on the Margalla ridge. Daman-e-Koh comes out at 730 m, against a published 731 m. Roads follow the ground and buildings stand on it.
 - **Hills matter to the car.** Gravity slows a climb and speeds a descent, and a car left on an ordinary slope stays put. The car tilts with the ground.
+- **Postcards.** Driving near one of eight landmarks takes its postcard: the game turns the camera from behind the car towards the landmark, rising over any hill in the way, zooms in, and adds the name, a one-line caption and the date. It can be shared with the phone's share sheet or downloaded as a PNG; nothing is uploaded. "Postcards n of 8" in the corner lists which are found.
+- **The eight landmarks:** Faisal Mosque, Pakistan Monument, Daman-e-Koh, Saidpur Village, Centaurus, Jinnah Avenue, F-9 Park and Lok Virsa, at their published coordinates. A test checks that a road runs well inside each one's trigger radius on the real map.
+- **Faisal Mosque and Pakistan Monument are modelled in code** (OSM has them only as outlines the converter doesn't fetch): the tent-shaped hall with four 88 m minarets, turned to face the qibla, and seven granite petals. The mosque is seen from outside only: its platform is solid, so the car can't drive into the grounds.
+- **Progress is saved on the device**, as which postcards were taken and when. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
@@ -40,7 +44,7 @@ Measured on 15 December 2026:
 | Driving round Blue Area | 27 to 30 draw calls, 22k to 26k triangles, 17 tiles (budget: 150 draws, 300k triangles) |
 | Over the hills | 17 to 21 draw calls, 8k to 14k triangles |
 | Frame rate | 60 fps (the display cap) on the laptop's Intel Iris Xe, in Chrome |
-| Download | JS 145 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
+| Download | JS 149 KB gzipped (budget 400 KB); map 346 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 The phone number is still to come: it's measured on a real phone on day 5.
 
@@ -51,10 +55,13 @@ Limits right now:
 - **Some bumps came out with the buildings.** GLO-30 measures the surface, buildings and trees included. A filter removes anything narrower than about 140 m, which takes out tower blocks but also shaves small knolls.
 - **Off the road the car rides about 35 cm high.** Roads sit that far above the drawn ground so the ground never shows through them on hills, and the car rides at road level everywhere.
 - **Fog hides everything past 800 m.** That's the price of the draw-call budget; landmarks further away can't be seen yet.
-- **No touch controls yet.** A finger drag on a phone looks around but can't drive.
 - **The car collides as a circle** with a 1.2 m radius. Its sides stop 0.3 m short of a wall, but its nose goes about 0.9 m into one before it stops.
 - **No drifting.** The car always moves the way it points; grip only limits how hard it can turn.
 - **Kerbs and parks don't stop it.** The car can leave the road anywhere there isn't a building.
+- **Only two landmarks are modelled.** The other six are whatever OSM has there (Centaurus's towers, Blue Area, the park, the museum, the village and the viewpoint road).
+- **The monument's petals are flat bands.** From some angles only two show, and it reads as a V.
+- **A postcard can be taken only once,** and the picture itself isn't kept: the save holds which landmarks were found, not the images. Clearing the browser's site data starts over.
+- **The card opens in the middle of the screen while the car keeps rolling.** On a landscape phone it fits between the steering pads and the pedals.
 
 ## Map data
 

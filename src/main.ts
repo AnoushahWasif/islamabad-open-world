@@ -23,6 +23,7 @@ import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
 import { buildTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
 import { VIEW_DISTANCE } from "./world/culling.ts";
+import { lampSpots } from "./world/lamps.ts";
 import { buildLandmarks } from "./world/landmarks.ts";
 import { createWorld } from "./world/scene.ts";
 
@@ -58,8 +59,9 @@ async function start(app: HTMLElement): Promise<void> {
   const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
   const landmarks = place();
   const models = buildLandmarks(landmarks, ground);
-  const world = createWorld(canvas, buildTiles(city, terrain), bounds, terrain.base, models.mesh);
   const track = { walls: buildWalls([...city.buildings, ...models.footprints]), bounds, ground };
+  const lamps = lampSpots(city.roads, track.walls);
+  const world = createWorld(canvas, buildTiles(city, terrain, lamps), bounds, terrain.base, models.mesh);
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();

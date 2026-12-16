@@ -9,8 +9,11 @@ import { validateTerrain } from "../src/map/terrain.ts";
 import { buildWalls } from "../src/map/walls.ts";
 import {
   COUNTDOWN,
+  countdownLabel,
   enters,
+  finishNote,
   formatTime,
+  gateLabel,
   GATE_RADIUS,
   placeRoutes,
   ROUTES,
@@ -132,6 +135,44 @@ describe("formatTime", () => {
     [0.29, "0:00.29"],
   ])("writes %s s as %s", (s, text) => {
     expect(formatTime(s)).toBe(text);
+  });
+});
+
+describe("HUD text", () => {
+  it.each<[number, string | undefined]>([
+    [-COUNTDOWN - 0.01, undefined],
+    [-3, "3"],
+    [-2.01, "3"],
+    [-2, "2"],
+    [-0.5, "1"],
+    [0, "Go"],
+    [0.99, "Go"],
+    [1, undefined],
+    [Number.NaN, undefined],
+  ])("shows the countdown at %s s as %s", (time, label) => {
+    expect(countdownLabel(time)).toBe(label);
+  });
+
+  it("counts the gates between start and finish, then the finish", () => {
+    const four: PlacedRoute = { ...line, gates: [[0, 0], [0, 100], [0, 200], [0, 300]] };
+    const at = (next: number, finished = false) => gateLabel({ route: four, next, finished });
+    expect(at(1)).toBe("Gate 1 of 2");
+    expect(at(2)).toBe("Gate 2 of 2");
+    expect(at(3)).toBe("To the finish");
+    expect(at(4, true)).toBe("Finished");
+    // a route that is only a start and a finish
+    expect(gateLabel({ route: { ...line, gates: [[0, 0], [0, 100]] }, next: 1, finished: false })).toBe("To the finish");
+  });
+
+  it.each<[number, number | undefined, string]>([
+    [240, undefined, "First run on this route: that's the time to beat."],
+    [240, Number.NaN, "First run on this route: that's the time to beat."],
+    [238.47, 240, "New best, by 1.53 s. It was 4:00.00."],
+    [239.998, 240, "New best, by under a hundredth. It was 4:00.00."],
+    [240, 240, "Level with your best, 4:00.00."],
+    [245.5, 240, "Off your best (4:00.00) by 5.50 s."],
+  ])("notes a %s s run against a best of %s", (time, best, note) => {
+    expect(finishNote(time, best)).toBe(note);
   });
 });
 

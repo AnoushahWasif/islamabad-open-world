@@ -6,7 +6,9 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Status:** day 10 of 12: drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
-![Jinnah Avenue at night: the car's headlights on the road, a street lamp with its pool of light in the median, and a traffic car with red tail lamps on the far carriageway](docs/screenshots/day10-traffic-night.png)
+![16 seconds of the game: the car pulls away down Jinnah Avenue past Blue Area by day, the Jinnah Avenue postcard pops up with Share and Download buttons, the same road at night in rain with headlights and lamp pools in the median, then the free camera rises and flies over the road grid](docs/demo.gif)
+
+The GIF was recorded from the production build in headless Chrome on a laptop (16 s, 640 px, 10 fps, 4.1 MB). The stats box in its corner reads 60 fps throughout.
 
 ## What it does so far
 

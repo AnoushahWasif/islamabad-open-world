@@ -4,15 +4,15 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** day 10 of 12: drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. Design: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+**Status:** finished on 17 December 2026, after the 12 plan-days in the [design doc](docs/ARCHITECTURE.md). Drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone.
 
 ![16 seconds of the game: the car pulls away down Jinnah Avenue past Blue Area by day, the Jinnah Avenue postcard pops up with Share and Download buttons, the same road at night in rain with headlights and lamp pools in the median, then the free camera rises and flies over the road grid](docs/demo.gif)
 
 The GIF was recorded from the production build in headless Chrome on a laptop (16 s, 640 px, 10 fps, 4.1 MB). The stats box in its corner reads 60 fps throughout.
 
-## What it does so far
+## How to play
 
-`npm run dev` starts the car on Jinnah Avenue in Blue Area.
+The car starts on Jinnah Avenue in Blue Area.
 
 | Key | Driving | Free camera |
 |---|---|---|
@@ -22,7 +22,11 @@ The GIF was recorded from the production build in headless Chrome on a laptop (1
 | Q / E, Shift, drag | | down and up, faster, look around |
 | F | switch to the free camera | back to the car |
 
+On a phone, pads along the bottom steer (left thumb) and brake, handbrake and accelerate (right thumb), and a button at the top right switches the camera. Several fingers work at once.
+
 The top-left corner shows frames per second, draw calls, triangles and tiles drawn; the speed is at the bottom. Escape stops a time trial.
+
+## Features
 
 - **The car is an arcade model** written for this game, not a physics engine. It runs at a fixed 60 steps a second, so it drives the same at any frame rate. Top speed is 33 m/s (about 120 km/h), reached in under 5 s, and braking from there takes about 30 m. Steering tightens less at speed, and in rain grip drops to 60% of dry.
 - **Buildings are solid.** A glancing hit slides the car along the wall and a head-on hit bounces it back. The tests drive into walls at top speed from five angles, plus a 20 cm wall and a gap narrower than the car, and it never gets through.
@@ -57,6 +61,8 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
 - Everything is flat-coloured geometry built in code. There are no textures or downloaded models.
 
+## Results
+
 Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production build); how, and the full numbers, are in [docs/PERFORMANCE.md](docs/PERFORMANCE.md):
 
 | | |
@@ -67,32 +73,75 @@ Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production buil
 | Download | 636 KB in all: JS 163 KB gzipped (budget 400 KB); map 346 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
 | Whole city | 297 tiles, 501k triangles; only tiles inside the fog are drawn |
 
+
 **No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, tap the stats box and keep driving for 20 s.
 
-Limits right now:
+Tests: 512 unit tests in 29 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial and use the menus, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
+
+## Stack
+
+- TypeScript 6 (strict), Vite 8 and three.js 0.187, with no game framework or physics engine
+- Vitest for unit tests, Playwright for the smoke tests, ESLint
+- Node scripts that turn the OpenStreetMap extract and the elevation tile into the JSON files the game loads
+- GitHub Pages for hosting, GitHub Actions for CI (tests, lint, smoke tests, Gitleaks, Semgrep)
+
+## Architecture
+
+Everything runs in the browser; there's no server. The map, lane and terrain files are built once by hand and committed, so a deploy never calls Overpass or downloads elevation data. Details, decisions and the threat model are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+```mermaid
+flowchart LR
+    A[OpenStreetMap extract<br/>pinned by SHA-256] --> C[build-map: roads, buildings,<br/>parks, lane graph]
+    T[Copernicus GLO-30 tile<br/>pinned by SHA-256] --> U[build-terrain: 30 m height grid]
+    C --> D[public/map/*.json]
+    U --> D
+    D --> E[loader: schema and size checks]
+    E --> F[world: 500 m tiles,<br/>lamps, landmarks]
+    E --> G[car: fixed 60 Hz step,<br/>walls, terrain]
+    E --> H[traffic on the lane graph]
+    F --> I[three.js renderer]
+    G --> I
+    H --> I
+    I --> J[postcards, trials, HUD, mini-map]
+    J --> K[localStorage: progress only]
+```
+
+## Limitations
+
+**Map and world**
 - **Bridges and flyovers lie on the ground** under them, and the road below runs through them.
 - **The terrain stops at the map's edge.** The box cuts through the lower Margallas, so the higher peaks (1,200 to 1,600 m) aren't in it, and past the edge the ground drops to a flat plain.
 - **Parks have stair-step edges.** They're painted onto a 30 m ground grid; finer looked better but doubled the time to build the city.
 - **Some bumps came out with the buildings.** GLO-30 measures the surface, buildings and trees included. A filter removes anything narrower than about 140 m, which takes out tower blocks but also shaves small knolls.
-- **Off the road the car rides about 35 cm high.** Roads sit that far above the drawn ground so the ground never shows through them on hills, and the car rides at road level everywhere.
 - **Fog hides everything past 800 m.** That's the price of the draw-call budget; landmarks further away can't be seen yet.
+- **Only two landmarks are modelled.** The other six are whatever OSM has there (Centaurus's towers, Blue Area, the park, the museum, the village and the viewpoint road).
+- **The monument's petals are flat bands.** From some angles only two show, and it reads as a V.
+- **The sky is one flat colour.** It can't be blue overhead and orange at the horizon, so golden hour is a pale mix, and there are no clouds, sun disc or stars.
+- **Lamps aren't solid**: the car drives through the posts. **Light pools are flat**, so on the steep part of the Margalla climb some sink into the hill.
+
+**Car**
+- **Off the road the car rides about 35 cm high.** Roads sit that far above the drawn ground so the ground never shows through them on hills, and the car rides at road level everywhere.
 - **The car collides as a circle** with a 1.2 m radius. Its sides stop 0.3 m short of a wall, but its nose goes about 0.9 m into one before it stops.
 - **No drifting.** The car always moves the way it points; grip only limits how hard it can turn.
 - **Kerbs and parks don't stop it.** The car can leave the road anywhere there isn't a building.
-- **Only two landmarks are modelled.** The other six are whatever OSM has there (Centaurus's towers, Blue Area, the park, the museum, the village and the viewpoint road).
-- **The monument's petals are flat bands.** From some angles only two show, and it reads as a V.
+
+**Postcards, trials and the mini-map**
 - **A postcard can be taken only once,** and the picture itself isn't kept: the save holds which landmarks were found, not the images. Clearing the browser's site data starts over.
 - **The card opens in the middle of the screen while the car keeps rolling.** On a landscape phone it fits between the steering pads and the pedals.
+- **Postcards follow the clock**, so one taken at night comes out dark apart from the street lights.
 - **Gates are circles 25 m across the road.** Between gates the car can leave the road and cut across open ground; only the gates themselves have to be passed, in order.
 - **Only the best time is kept**, with no splits and no ghost car to race. The clock keeps running in the free camera.
-- **The mini-map has no buildings** and one fixed zoom.
-- **The sky is one flat colour.** It can't be blue overhead and orange at the horizon, so golden hour is a pale mix, and there are no clouds, sun disc or stars.
-- **Lamps aren't solid**: the car drives through the posts. **Light pools are flat**, so on the steep part of the Margalla climb some sink into the hill.
 - **Best times don't record the weather**, and a run in the rain is slower.
-- **Postcards follow the clock**, so one taken at night comes out dark apart from the street lights.
+- **The mini-map has no buildings** and one fixed zoom.
+
+**Traffic**
 - **Traffic is light**: 20 to 40 cars spread over 750 m round you, so Blue Area looks quieter than it is.
 - **Traffic doesn't handle crossing junctions**: cars on lanes that cross can drive through each other in the middle. OSM turn restrictions aren't used either, so a car may turn where a real driver couldn't.
 - **Traffic cars follow their lane's line exactly**: they don't steer round anything, change lanes or overtake.
+
+**Testing and performance**
+- **No phone numbers yet.** The performance budgets are for a mid-range phone, but every number above is from a laptop ([#42](https://github.com/AnoushahWasif/islamabad-open-world/issues/42) waits on a phone run). The whole city is still built at load: the tiles alone take 0.3 to 0.4 s on the laptop (timed in Node), and a phone is slower.
+- **The smoke tests run in Chromium only**, with software rendering in CI. Safari, which every iPhone browser uses, and Firefox aren't tested automatically.
 
 ## Map data
 
@@ -144,11 +193,32 @@ node scripts/build-terrain.ts       # refuses a tile that doesn't match its pin
 
 ## Quick start
 
+Needs Node 22 or later.
+
 ```bash
 npm ci
 npm run dev     # local dev server
 npm test        # unit tests
 npm run lint
+npx playwright install chromium   # once, for the smoke tests
+npm run e2e     # builds, serves the build and runs the smoke tests
+```
+
+## Project structure
+
+```text
+src/
+  car/       arcade physics, wall collisions, chase camera, spawn point
+  game/      clock and sun, weather, landmarks, postcards, time trials, saves
+  map/       map loading and checks, projection, terrain heights, wall index
+  traffic/   lane graph and traffic cars
+  ui/        HUD, touch pads, menus, mini-map, postcard card, credits
+  world/     scene, tiles, ground, roads, buildings, lamps, landmark models, culling
+scripts/     fetch and build the map and terrain files
+public/map/  city.json, lanes.json, terrain.json (ODbL)
+tests/       Vitest unit tests
+e2e/         Playwright smoke tests
+docs/        architecture, performance, demo GIF
 ```
 
 ## License

@@ -1,0 +1,71 @@
+# Performance
+
+What the game costs to run and load, how each number was taken, and how to take them again. The
+budgets are in [ARCHITECTURE.md](ARCHITECTURE.md#performance-budgets-phones-first): a mid-range Android phone a few years old at 30 fps,
+60 fps on a laptop, 150 draw calls, 300k triangles in view, and first playable under 5 s on 4G.
+
+## Laptop, 17 December 2026
+
+Intel Iris Xe (ANGLE, Direct3D 11), Chrome headless with the GPU on, 1280×720 at pixel ratio 1,
+production build. Each line is the game's own 20 s measurement while driving.
+
+| Scene | Average fps | Slowest 5% | Most draw calls | Most triangles |
+|---|---|---|---|---|
+| Blue Area at noon, clear, traffic | 60.1 | 59.2 | 47 | 36.1k |
+| Night in rain, traffic | 60.1 | 59.2 | 44 | 28.8k |
+| The Margalla climb at noon | 59.2 | 59.2 | 37 | 13.5k |
+
+60 fps is the display's cap, so these say the laptop has room to spare, not how much.
+
+### Loading the live site
+
+From navigation to the first frame that draws the city (more than 10 draw calls), with the cache
+off, three runs each. 636 KB goes over the wire every time.
+
+| Network | Runs |
+|---|---|
+| Unthrottled | 1.97 s, 2.44 s, 3.66 s |
+| Chrome's Fast 4G (9 Mbit/s down, 1.5 up, 160 ms latency) | 2.43 s, 3.65 s, 4.02 s |
+
+Both are under the 5 s budget, but most of that time is the laptop's CPU building the city, not
+the download: the throttled runs overlap the unthrottled ones. A phone's CPU is slower, which is
+what [#42](https://github.com/AnoushahWasif/islamabad-open-world/issues/42) (build tiles as they come into view) is for.
+
+### Where load time goes
+
+Node on the same laptop, three runs:
+
+| Step | Time |
+|---|---|
+| Collision walls | 14 to 20 ms |
+| Street lamps | 22 to 35 ms |
+| Tiles (ground, roads, buildings, lamps) | 314 to 376 ms |
+| Traffic lanes and spawn spots | 39 to 61 ms |
+
+The tile step measured 1.6 s on 16 December with the same code, so these swing a lot with
+whatever else the laptop is doing; treat them as proportions more than times.
+
+The whole city is 297 tiles and 501k triangles: ground 144k, roads 222k, buildings and lamp posts
+93k, light pools 36k, lamp heads 6k. Only tiles within the fog are drawn, which keeps a frame
+under 40k.
+
+## Phone
+
+Not measured yet. To take it:
+
+1. Open the game in Chrome on the phone, turned sideways.
+2. Tap the stats box in the top-left corner. It counts down 20 seconds; keep driving.
+3. Screenshot the result. It gives average and slowest-5% fps, draw calls, triangles, screen size
+   and the GPU's name.
+
+## How the laptop numbers were taken
+
+- **Frame rate:** headless Chrome (`--headless=new --use-angle=d3d11 --enable-gpu`) on
+  `npx vite preview` of the production build, driven over the DevTools protocol: set the time and
+  weather from the menu, tap the stats box, hold W for 21 s, read the box.
+- **Load time:** the same browser against the live GitHub Pages site (which serves gzip; the
+  preview server doesn't), with `Network.setCacheDisabled` and, for 4G,
+  `Network.emulateNetworkConditions`, polling the stats box every 50 ms.
+- **Load steps:** the game's own functions run in Node on the real map files.
+
+The scripts were scratch work and aren't in the repo; the steps above are enough to redo them.

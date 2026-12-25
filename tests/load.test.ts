@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 
-import { loadCity, loadTerrain } from "../src/map/load.ts";
+import { loadCity, loadFillers, loadTerrain } from "../src/map/load.ts";
 import { MapError } from "../src/map/schema.ts";
 
 const real = readFileSync(new URL("../public/map/city.json", import.meta.url), "utf8");
@@ -35,6 +35,18 @@ describe("loadCity", () => {
   it("counts the cap in bytes, so multi-byte names can't slip past it", async () => {
     const urdu = "ش".repeat(600); // 600 characters, 1,200 bytes
     await expect(loadCity("x", serve(() => new Response(urdu)), 1000)).rejects.toThrow(/too large/);
+  });
+});
+
+describe("loadFillers", () => {
+  it("loads and checks the real file", async () => {
+    const text = readFileSync(new URL("../public/map/fillers.json", import.meta.url), "utf8");
+    expect((await loadFillers("x", serve(() => new Response(text)))).length).toBeGreaterThan(10_000);
+  });
+
+  it("refuses a missing or broken file, which the game then does without", async () => {
+    await expect(loadFillers("x", serve(() => new Response("", { status: 404 })))).rejects.toThrow(/fillers file didn't load/);
+    await expect(loadFillers("x", serve(() => new Response('{"version": 1}')))).rejects.toThrow(MapError);
   });
 });
 

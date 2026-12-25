@@ -1,11 +1,13 @@
 // Fetch the map files, cap their size, and check them before the game touches them.
 
-import { MapError, validateCity, type City } from "./schema.ts";
+import { validateFillers } from "./fillers.ts";
+import { MapError, validateCity, type Building, type City } from "./schema.ts";
 import { validateTerrain, type Terrain } from "./terrain.ts";
 import { validateLanes, type Link } from "../traffic/graph.ts";
 
 export const MAX_MAP_BYTES = 8 * 1024 * 1024; // the real city file is 1.4 MB
 export const MAX_TERRAIN_BYTES = 4 * 1024 * 1024; // the real terrain file is 0.3 MB
+export const MAX_FILLERS_BYTES = 2 * 1024 * 1024; // the real fillers file is 0.43 MB
 export const MAX_LANES_BYTES = 1024 * 1024; // the real lanes file is 0.13 MB
 
 async function loadJson<T>(url: string, name: string, validate: (v: unknown) => T, fetchImpl: typeof fetch, maxBytes: number): Promise<T> {
@@ -31,6 +33,11 @@ async function loadJson<T>(url: string, name: string, validate: (v: unknown) => 
 
 export function loadCity(url: string, fetchImpl: typeof fetch = fetch, maxBytes = MAX_MAP_BYTES): Promise<City> {
   return loadJson(url, "map file", validateCity, fetchImpl, maxBytes);
+}
+
+/** The invented buildings that fill the gaps in OSM. */
+export function loadFillers(url: string, fetchImpl: typeof fetch = fetch, maxBytes = MAX_FILLERS_BYTES): Promise<Building[]> {
+  return loadJson(url, "fillers file", validateFillers, fetchImpl, maxBytes);
 }
 
 /** The lane graph, checked against `city`. */

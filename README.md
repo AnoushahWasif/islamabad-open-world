@@ -59,7 +59,8 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
 - The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
-- Everything is flat-coloured geometry built in code. There are no textures or downloaded models.
+- **Buildings have windows, floor lines, balconies, doors and shopfronts**, drawn by a small shader from numbers on each wall, so they add no textures or draw calls. Roofs get a parapet, a stair hut and usually a water tank. About a third of the rooms light up at night. Colours and styles are picked from the building's OSM id, so they're invented but the same on every visit.
+- Everything is built in code. There are no textures or downloaded models.
 
 ## Results
 

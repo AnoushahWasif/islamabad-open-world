@@ -17,6 +17,22 @@ production build. Each line is the game's own 20 s measurement while driving.
 
 60 fps is the display's cap, so these say the laptop has room to spare, not how much.
 
+### Building looks, 25 December 2026
+
+The build before and after windows, shopfronts and roof boxes were added, on the same laptop in a
+phone-sized window (844×390 at pixel ratio 1.5), headless Chrome with the GPU on, served locally.
+
+| | Before | After |
+|---|---|---|
+| Average fps, 20 s down Jinnah Avenue by day | 60.1 | 60.1 |
+| Slowest 5% | 59.5 | 59.5 |
+| Most draw calls | 48 | 48 |
+| Most triangles | 34.3k | 40.5k |
+| Load, median of six alternating runs | 1.50 s | 1.62 s |
+
+An earlier set of three runs each had one 6.25 s load on the new build that didn't come back.
+60 fps is the display's cap, so this doesn't show what the shader costs a phone's GPU.
+
 ### Loading the live site
 
 From navigation to the first frame that draws the city (more than 10 draw calls), with the cache

@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 
 import { MAP_VERSION, type Building, type City, type Road } from "../src/map/schema.ts";
-import { addBuilding, addRoad, buildTiles, densify, MITER_LIMIT, ROAD_STEP, TILE_SIZE, tileKey } from "../src/world/geometry.ts";
+import { addBuilding } from "../src/world/buildings.ts";
+import { addBlock, addRoad, buildTiles, densify, MITER_LIMIT, ROAD_STEP, TILE_SIZE, tileKey } from "../src/world/geometry.ts";
 import { MeshBuilder, type MeshData } from "../src/world/mesh.ts";
 import { BUILDING_COLOURS, rgb, WALL_FOOT_SHADE } from "../src/world/palette.ts";
 
@@ -39,14 +40,14 @@ const road = (points: number[], width = 10): Road => ({ id: 1, kind: "primary", 
 const SQUARE = [0, 0, 10, 0, 10, 10, 0, 10];
 const L_SHAPE = [0, 0, 20, 0, 20, 10, 10, 10, 10, 20, 0, 20]; // concave, 300 m²
 
-describe("buildings", () => {
+describe("plain blocks", () => {
   it("has four walls and a two-triangle roof for a box", () => {
-    const m = mesh((m) => addBuilding(m, building(SQUARE)));
+    const m = mesh((m) => addBlock(m, building(SQUARE)));
     expect(m.indices.length / 3).toBe(4 * 2 + 2);
   });
 
   it("turns every wall to face outward, matching its stored normal", () => {
-    const m = mesh((m) => addBuilding(m, building(L_SHAPE)));
+    const m = mesh((m) => addBlock(m, building(L_SHAPE)));
     const walls = triangles(m).filter((t) => Math.abs(t.stored[1]) < 1e-9);
     expect(walls).toHaveLength(12);
     for (const w of walls) expect(dot(w.face, w.stored)).toBeGreaterThan(0);
@@ -56,7 +57,7 @@ describe("buildings", () => {
   });
 
   it("puts a roof the shape of the footprint at the building's height, facing up", () => {
-    const m = mesh((m) => addBuilding(m, building(L_SHAPE, 18)));
+    const m = mesh((m) => addBlock(m, building(L_SHAPE, 18)));
     const roof = triangles(m).filter((t) => t.stored[1] === 1);
     expect(roof.reduce((sum, t) => sum + area(t), 0)).toBeCloseTo(300, 6);
     for (const t of roof) {
@@ -66,7 +67,7 @@ describe("buildings", () => {
   });
 
   it("maps north to -z and darkens the foot of each wall", () => {
-    const m = mesh((m) => addBuilding(m, building(SQUARE, 12, "house")));
+    const m = mesh((m) => addBlock(m, building(SQUARE, 12, "house")));
     const zs = Array.from({ length: m.positions.length / 3 }, (_, i) => vertex(m.positions, i)[2]);
     expect(Math.min(...zs)).toBe(-10);
     expect(Math.max(...zs)).toBeCloseTo(0); // -0 for north 0, same on screen
@@ -77,7 +78,7 @@ describe("buildings", () => {
 
   it("skips a zero-length wall instead of making a broken one", () => {
     const repeated = [0, 0, 10, 0, 10, 0, 10, 10, 0, 10];
-    const m = mesh((m) => addBuilding(m, building(repeated)));
+    const m = mesh((m) => addBlock(m, building(repeated)));
     for (const t of triangles(m)) expect(Number.isFinite(t.face[0])).toBe(true);
     expect(triangles(m).filter((t) => t.stored[1] === 0)).toHaveLength(8);
   });
@@ -142,7 +143,7 @@ describe("roads", () => {
 describe("buildings on a slope", () => {
   it("stand on the lowest corner, roof at that plus their height", () => {
     const slope = (e: number) => 500 + e; // 1 m up per metre east
-    const m = mesh((m) => addBuilding(m, building(SQUARE, 12), slope));
+    const m = mesh((m) => addBlock(m, building(SQUARE, 12), slope));
     const ys = Array.from({ length: m.positions.length / 3 }, (_, i) => vertex(m.positions, i)[1]);
     expect(Math.min(...ys)).toBe(500);
     expect(Math.max(...ys)).toBe(512);
@@ -170,11 +171,20 @@ describe("tiles", () => {
   it("merges a tile's features into one mesh per layer and keeps every feature", () => {
     const tiles = buildTiles(city);
     const byKey = Object.fromEntries(tiles.map((t) => [t.key, t]));
-    expect(byKey["0,0"]?.buildings.indices.length).toBe(30);
+    const alone = city.buildings.map((b) => mesh((m) => addBuilding(m, b)).indices.length);
+    expect(byKey["0,0"]?.buildings.indices.length).toBe(alone[0]);
+    expect(byKey["1,1"]?.buildings.indices.length).toBe(alone[1]);
     expect(byKey["0,0"]?.roads.indices.length).toBe(Math.ceil(50 / ROAD_STEP) * 6); // 50 m in pieces
     expect(byKey["1,1"]?.centre).toEqual([750, 750]);
     const triangleCount = tiles.reduce((s, t) => s + t.buildings.indices.length + t.roads.indices.length + t.ground.indices.length, 0) / 3;
-    expect(triangleCount).toBe(10 + 2 * Math.ceil(50 / ROAD_STEP) * 2 + (3 * 2 + 1));
+    expect(triangleCount).toBe((alone[0]! + alone[1]!) / 3 + 2 * Math.ceil(50 / ROAD_STEP) * 2);
+  });
+
+  it("gives every building vertex its place on the wall, and no other layer any", () => {
+    for (const t of buildTiles(city, undefined, [{ east: 20, north: 20 }])) {
+      expect(t.buildings.facades?.length).toBe((t.buildings.positions.length / 3) * 4);
+      for (const layer of [t.roads, t.ground, t.lamps, t.glow]) expect(layer.facades).toBeUndefined();
+    }
   });
 
   it("has no ground without terrain, and every tile the terrain covers gets ground with the areas painted on", () => {

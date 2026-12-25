@@ -5,7 +5,7 @@
 
 import type { Placed } from "../game/landmarks.ts";
 import type { Building } from "../map/schema.ts";
-import { addBuilding, type Ground } from "./geometry.ts";
+import { addBlock, type Ground } from "./geometry.ts";
 import { MeshBuilder, toWorld, type MeshData, type Vec3 } from "./mesh.ts";
 import { rgb } from "./palette.ts";
 
@@ -55,7 +55,7 @@ function platform(mesh: MeshBuilder, id: number, kind: Building["kind"], points:
   const base = Math.min(...heights);
   const top = Math.max(...heights) + PLATFORM_LIFT;
   const footprint: Building = { id, kind, height: top - base, outline: outline(points) };
-  addBuilding(mesh, footprint, ground);
+  addBlock(mesh, footprint, ground);
   return { footprint, top };
 }
 

@@ -2,21 +2,20 @@
 // each wall's outward normal is the edge direction turned right. Everything stands on the ground
 // height given by `ground` (flat at 0 when there's no terrain).
 
-import { ShapeUtils, Vector2 } from "three";
-
+import { addBuilding } from "./buildings.ts";
 import type { Building, City, Road, RoadKind } from "../map/schema.ts";
 import type { Terrain } from "../map/terrain.ts";
 import { addGround, areaFinder, meshHeightAt, TILE_SIZE } from "./ground.ts";
 import { addHead, addPool, addPost, type Lamp } from "./lamps.ts";
 import { BUILDING_COLOURS, ROAD_COLOURS, WALL_FOOT_SHADE, rgb } from "./palette.ts";
-import { MeshBuilder, pairs, toWorld, type MeshData } from "./mesh.ts";
+import { addFlat, MeshBuilder, pairs, toWorld, UP, type Ground, type MeshData } from "./mesh.ts";
 
 export { TILE_SIZE };
+export type { Ground };
 /** A mitred join is never pushed out further than this many half-widths, so a hairpin doesn't
  * throw a spike across the map. */
 export const MITER_LIMIT = 2;
 
-export type Ground = (east: number, north: number) => number;
 const FLAT: Ground = () => 0;
 
 /** Roads are split into pieces no longer than this so they follow the ground between map points. */
@@ -35,10 +34,9 @@ export const ROAD_Y: Record<RoadKind, number> = {
   primary: 0.4,
   trunk: 0.41,
 };
-const UP = [0, 1, 0] as [number, number, number];
 
-/** A building stands on the lowest ground under its outline, so no wall floats on a slope. */
-export function addBuilding(mesh: MeshBuilder, b: Building, ground: Ground = FLAT): void {
+/** A plain block on the lowest ground under its outline: the platforms landmarks stand on. */
+export function addBlock(mesh: MeshBuilder, b: Building, ground: Ground = FLAT): void {
   const ring = pairs(b.outline);
   const base = Math.min(...ring.map(([e, n]) => ground(e, n)));
   const roof = base + b.height;
@@ -57,19 +55,6 @@ export function addBuilding(mesh: MeshBuilder, b: Building, ground: Ground = FLA
     mesh.triangle(a0, c1, a1);
   });
   addFlat(mesh, ring, roof, top);
-}
-
-/** A flat polygon at height y, triangulated (concave outlines included). */
-function addFlat(mesh: MeshBuilder, ring: [number, number][], y: number, colour: [number, number, number]): void {
-  const first = mesh.vertexCount;
-  for (const [e, n] of ring) mesh.vertex(toWorld(e, n, y), UP, colour);
-  const triangles = ShapeUtils.triangulateShape(
-    ring.map(([e, n]) => new Vector2(e, n)),
-    [],
-  );
-  for (const [a, b, c] of triangles) {
-    if (a !== undefined && b !== undefined && c !== undefined) mesh.triangleUp(first + a, first + b, first + c);
-  }
 }
 
 /** Extra points along each segment so no piece is longer than `step`. */
@@ -161,7 +146,7 @@ export function buildTiles(city: City, terrain?: Terrain, lamps: readonly Lamp[]
   const byKey = (key: string) => {
     let t = tiles.get(key);
     if (!t) {
-      t = { ground: new MeshBuilder(), roads: new MeshBuilder(), buildings: new MeshBuilder(), lamps: new MeshBuilder(), glow: new MeshBuilder() };
+      t = { ground: new MeshBuilder(), roads: new MeshBuilder(), buildings: new MeshBuilder({ facades: true }), lamps: new MeshBuilder(), glow: new MeshBuilder() };
       tiles.set(key, t);
     }
     return t;

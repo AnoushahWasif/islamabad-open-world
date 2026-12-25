@@ -96,7 +96,7 @@ under 40k.
 Not measured yet. To take it:
 
 1. Open the game in Chrome on the phone, turned sideways.
-2. Tap the stats box in the top-left corner. It counts down 20 seconds; keep driving.
+2. Open Menu, pick Show stats, and tap the stats box under it. It counts down 20 seconds; keep driving.
 3. Screenshot the result. It gives average and slowest-5% fps, draw calls, triangles, screen size
    and the GPU's name.
 
@@ -104,7 +104,7 @@ Not measured yet. To take it:
 
 - **Frame rate:** headless Chrome (`--headless=new --use-angle=d3d11 --enable-gpu`) on
   `npx vite preview` of the production build, driven over the DevTools protocol: set the time and
-  weather from the menu, tap the stats box, hold W for 21 s, read the box.
+  weather from the menu, show the stats and tap them, hold W for 21 s, read the box.
 - **Load time:** the same browser against the live GitHub Pages site (which serves gzip; the
   preview server doesn't), with `Network.setCacheDisabled` and, for 4G,
   `Network.emulateNetworkConditions`, polling the stats box every 50 ms.

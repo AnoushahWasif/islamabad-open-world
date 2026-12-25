@@ -129,7 +129,7 @@ The game has a performance overlay (fps and draw calls). The numbers in the READ
 2. Own arcade car model, pure functions at a fixed 60 Hz step, so it can be unit-tested (her pick).
 3. The central core at real 1:1 scale (her pick).
 4. OSM fetched once through Overpass: the raw file is pinned by hash and git-ignored, and the derived map files are committed under the ODbL.
-5. A low-poly, flat-shaded look made in code. No textures or 3D models taken from elsewhere, so there's nothing to license and the download stays small.
+5. A low-poly, flat-shaded look made in code. No textures or 3D models taken from elsewhere, so there's nothing to license and the download stays small. Windows and shopfronts are drawn in the building material's shader (`src/world/facade.ts`), not as geometry.
 6. A static site on GitHub Pages: no backend, no analytics, progress in `localStorage`.
 7. Left-hand traffic.
 8. Terrain from Copernicus GLO-30 (her pick).

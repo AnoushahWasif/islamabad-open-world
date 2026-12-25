@@ -136,56 +136,80 @@ function centreOf(flat: number[]): [number, number] {
 
 export const tileKey = ([e, n]: [number, number]) => `${Math.floor(e / TILE_SIZE)},${Math.floor(n / TILE_SIZE)}`;
 
-/** Every feature goes into the tile that holds its centre; each tile's features of one kind are
- * merged into a single mesh, so a tile costs three draw calls, two more at night where it has
- * lamps. With terrain, every tile the grid touches gets its piece of ground, with the areas
- * painted on. */
-export function buildTiles(city: City, terrain?: Terrain, lamps: readonly Lamp[] = []): Tile[] {
-  type Builders = { ground: MeshBuilder; roads: MeshBuilder; buildings: MeshBuilder; lamps: MeshBuilder; glow: MeshBuilder };
-  const tiles = new Map<string, Builders>();
+/** A tile that can be built when it's needed. */
+export type PlannedTile = { key: string; centre: [number, number]; build(): Tile };
+
+type Contents = { roads: Road[]; buildings: Building[]; lamps: Lamp[] };
+
+/** Sorts every feature into the tile that holds its centre, without building anything. With
+ * terrain, every tile the grid touches is planned too, for its piece of ground. */
+export function planTiles(city: City, terrain?: Terrain, lamps: readonly Lamp[] = []): PlannedTile[] {
+  const tiles = new Map<string, Contents>();
   const byKey = (key: string) => {
     let t = tiles.get(key);
     if (!t) {
-      t = { ground: new MeshBuilder(), roads: new MeshBuilder(), buildings: new MeshBuilder({ facades: true }), lamps: new MeshBuilder(), glow: new MeshBuilder() };
+      t = { roads: [], buildings: [], lamps: [] };
       tiles.set(key, t);
     }
     return t;
   };
+  for (const r of city.roads) byKey(tileKey(centreOf(r.points))).roads.push(r);
+  for (const b of city.buildings) byKey(tileKey(centreOf(b.outline))).buildings.push(b);
+  for (const l of lamps) byKey(tileKey([l.east, l.north])).lamps.push(l);
+  if (terrain) {
+    const last = (start: number, count: number) => start + (count - 1) * terrain.spacing;
+    const [i0, i1] = [Math.floor(terrain.west / TILE_SIZE), Math.floor(last(terrain.west, terrain.cols) / TILE_SIZE)];
+    const [j0, j1] = [Math.floor(terrain.south / TILE_SIZE), Math.floor(last(terrain.south, terrain.rows) / TILE_SIZE)];
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) byKey(`${i},${j}`);
+  }
+  const findArea = terrain ? areaFinder(city.areas) : undefined;
+  return [...tiles.entries()]
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([key, contents]) => {
+      const [i, j] = key.split(",").map(Number) as [number, number];
+      return {
+        key,
+        centre: [(i + 0.5) * TILE_SIZE, (j + 0.5) * TILE_SIZE],
+        build: () => buildTile(key, contents, terrain, findArea),
+      };
+    });
+}
+
+/** One tile: its features of each kind merged into a single mesh, so it costs three draw calls,
+ * two more at night where it has lamps. */
+function buildTile(key: string, contents: Contents, terrain?: Terrain, findArea?: ReturnType<typeof areaFinder>): Tile {
+  const [i, j] = key.split(",").map(Number) as [number, number];
   const ground: Ground = terrain ? (e, n) => meshHeightAt(terrain, e, n) : FLAT;
-  for (const r of city.roads) addRoad(byKey(tileKey(centreOf(r.points))).roads, r, ground);
-  for (const b of city.buildings) addBuilding(byKey(tileKey(centreOf(b.outline))).buildings, b, ground);
-  for (const l of lamps) {
-    const t = byKey(tileKey([l.east, l.north]));
+  const t = {
+    ground: new MeshBuilder(),
+    roads: new MeshBuilder(),
+    buildings: new MeshBuilder({ facades: true }),
+    lamps: new MeshBuilder(),
+    glow: new MeshBuilder(),
+  };
+  for (const r of contents.roads) addRoad(t.roads, r, ground);
+  for (const b of contents.buildings) addBuilding(t.buildings, b, ground);
+  for (const l of contents.lamps) {
     const base = ground(l.east, l.north);
     addPost(t.buildings, l, base);
     addHead(t.lamps, l, base);
     // just above the biggest road's height, so the pool lies on whichever road is under it
     addPool(t.glow, l, base + ROAD_Y.trunk + 0.03);
   }
-  if (terrain) {
-    const findArea = areaFinder(city.areas);
-    const last = (start: number, count: number) => start + (count - 1) * terrain.spacing;
-    const [i0, i1] = [Math.floor(terrain.west / TILE_SIZE), Math.floor(last(terrain.west, terrain.cols) / TILE_SIZE)];
-    const [j0, j1] = [Math.floor(terrain.south / TILE_SIZE), Math.floor(last(terrain.south, terrain.rows) / TILE_SIZE)];
-    for (let i = i0; i <= i1; i++) {
-      for (let j = j0; j <= j1; j++) {
-        const square = { west: i * TILE_SIZE, south: j * TILE_SIZE, east: (i + 1) * TILE_SIZE, north: (j + 1) * TILE_SIZE };
-        addGround(byKey(`${i},${j}`).ground, terrain, findArea, square);
-      }
-    }
+  if (terrain && findArea) {
+    const square = { west: i * TILE_SIZE, south: j * TILE_SIZE, east: (i + 1) * TILE_SIZE, north: (j + 1) * TILE_SIZE };
+    addGround(t.ground, terrain, findArea, square);
   }
-  return [...tiles.entries()]
-    .sort(([a], [b]) => a.localeCompare(b))
-    .map(([key, t]) => {
-      const [i, j] = key.split(",").map(Number) as [number, number];
-      return {
-        key,
-        centre: [(i + 0.5) * TILE_SIZE, (j + 0.5) * TILE_SIZE],
-        ground: t.ground.build(),
-        roads: t.roads.build(),
-        buildings: t.buildings.build(),
-        lamps: t.lamps.build(),
-        glow: t.glow.build(),
-      };
-    });
+  return {
+    key,
+    centre: [(i + 0.5) * TILE_SIZE, (j + 0.5) * TILE_SIZE],
+    ground: t.ground.build(),
+    roads: t.roads.build(),
+    buildings: t.buildings.build(),
+    lamps: t.lamps.build(),
+    glow: t.glow.build(),
+  };
 }
+
+/** The whole city at once. The game builds tiles as they're needed instead; the tests use this. */
+export const buildTiles = (city: City, terrain?: Terrain, lamps: readonly Lamp[] = []): Tile[] => planTiles(city, terrain, lamps).map((t) => t.build());

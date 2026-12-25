@@ -36,11 +36,16 @@ async function play(page: Page): Promise<void> {
   await expect(page.locator(".intro")).toBeHidden();
 }
 
+async function openMenu(page: Page): Promise<void> {
+  await page.locator(".menus > summary").click();
+  await expect(page.locator(".menu-list")).toBeVisible();
+}
+
 async function open(page: Page): Promise<void> {
   const maps = ["map/city.json", "map/terrain.json", "map/lanes.json"].map((f) => page.waitForResponse((r) => r.url().endsWith(f) && r.status() === 200));
   await page.goto("./");
   await Promise.all(maps);
-  const stats = page.locator(".overlay");
+  const stats = page.locator(".overlay"); // hidden, but kept up to date
   await expect(stats).toHaveText(/\d+ draws/);
   // a frame with nothing drawn would mean WebGL started but the city didn't
   await expect.poll(async () => Number(/(\d+) draws/.exec((await stats.textContent()) ?? "")?.[1] ?? 0)).toBeGreaterThan(10);
@@ -70,6 +75,7 @@ test("says what the game is about on the first visit, then points to a postcard"
   // not again on the next visit, unless asked for
   await open(page);
   await expect(intro).toBeHidden();
+  await openMenu(page);
   await page.getByRole("button", { name: "How to play" }).click();
   await expect(intro).toBeVisible();
 });
@@ -82,16 +88,73 @@ test("drives with the keyboard", async ({ page, isMobile }) => {
   await page.keyboard.up("KeyW");
 });
 
-test("shows the touch pads on a phone, and no keyboard hint", async ({ page, isMobile }) => {
-  test.skip(!isMobile, "phones only");
-  await play(page);
-  await expect(page.locator(".pads").first()).toBeVisible();
-  await expect(page.locator(".pad-camera")).toBeVisible();
-  await expect(page.locator(".hint")).toBeHidden();
-});
+/** Which of these overlap each other or run off the screen. Every one has to be showing. */
+async function clashes(page: Page, selectors: string[]): Promise<string[]> {
+  const size = page.viewportSize();
+  if (!size) throw new Error("no viewport");
+  const boxes = await Promise.all(
+    selectors.map(async (name) => {
+      const box = await page.locator(name).boundingBox();
+      if (!box) throw new Error(`${name} isn't showing`);
+      return { name, ...box };
+    }),
+  );
+  const bad: string[] = [];
+  boxes.forEach((a, i) => {
+    if (a.x < 0 || a.y < 0 || a.x + a.width > size.width || a.y + a.height > size.height) bad.push(`${a.name} off screen`);
+    for (const b of boxes.slice(i + 1)) {
+      if (a.x < b.x + b.width && b.x < a.x + a.width && a.y < b.y + b.height && b.y < a.y + a.height) bad.push(`${a.name} on ${b.name}`);
+    }
+  });
+  return bad;
+}
+
+for (const [name, width, height] of [
+  ["sideways", 844, 390],
+  ["sideways, small", 667, 331],
+  ["upright", 390, 780],
+  ["upright, small", 360, 640],
+] as const) {
+  test(`keeps everything apart on a phone held ${name}`, async ({ page, isMobile }) => {
+    test.skip(!isMobile, "phones only");
+    await page.setViewportSize({ width, height });
+    await play(page);
+    const always = [".minimap", ".pads-steer", ".pads-pedals", ".speed", ".credits", ".menus > summary"];
+    await expect(page.locator(".overlay")).toBeHidden();
+    expect(await clashes(page, [...always, ".guide"])).toEqual([]);
+    // the stats, once asked for
+    await openMenu(page);
+    await page.getByRole("button", { name: "Show stats" }).click();
+    await expect(page.locator(".menu-list")).toBeHidden();
+    expect(await clashes(page, [...always, ".guide", ".overlay"])).toEqual([]);
+    // the way back from the free camera
+    await openMenu(page);
+    await page.getByRole("button", { name: "Free camera" }).click();
+    expect(await clashes(page, [...always.filter((s) => s !== ".speed"), ".guide", ".overlay", ".pad-camera"])).toEqual([]);
+    await page.locator(".pad-camera").click();
+    await expect(page.locator(".pad-camera")).toBeHidden();
+    // the open menu can't cover the mini-map or the credit, and a tap on the game closes it
+    await openMenu(page);
+    await page.locator(".trials summary").click();
+    expect(await clashes(page, [".minimap", ".credits", ".menu-list"])).toEqual([]);
+    await page.touchscreen.tap(width - 40, height / 2);
+    await expect(page.locator(".menu-list")).toBeHidden();
+    // every trial, as a longer name makes a wider clock
+    const running = [...always.filter((s) => !s.startsWith(".menus")), ".trial-hud", ".countdown", ".overlay"];
+    for (const trial of [0, 1, 2]) {
+      await openMenu(page);
+      const start = page.locator(".trials li").nth(trial).getByRole("button", { name: "Start" });
+      if (!(await start.isVisible())) await page.locator(".trials summary").click();
+      await start.click();
+      expect(await clashes(page, running)).toEqual([]);
+      await page.locator(".trial-hud").getByRole("button", { name: "Stop" }).click();
+    }
+  });
+}
 
 test("starts a time trial with a countdown", async ({ page }) => {
   await play(page);
+  await openMenu(page);
   await page.locator(".trials summary").click();
   await page.locator(".trials li").first().getByRole("button", { name: "Start" }).click();
   await expect(page.locator(".trial-hud")).toContainText("Jinnah Avenue");
@@ -104,6 +167,7 @@ test("starts a time trial with a countdown", async ({ page }) => {
 
 test("changes the time and the weather from the menu", async ({ page }) => {
   await play(page);
+  await openMenu(page);
   const menu = page.locator(".clock");
   await menu.locator("summary").click();
   await menu.getByRole("button", { name: "Night" }).click();

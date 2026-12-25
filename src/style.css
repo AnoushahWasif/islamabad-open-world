@@ -19,7 +19,6 @@ canvas {
 
 .status,
 .overlay,
-.hint,
 .credits {
   position: fixed;
   margin: 0;
@@ -41,8 +40,8 @@ canvas {
 }
 
 .overlay {
-  top: 8px;
-  left: 8px;
+  top: calc(44px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
   border: 0;
   color: inherit;
   text-align: left;
@@ -72,12 +71,6 @@ canvas {
 .credits p {
   margin: 6px 0 2px;
   font-size: 11px;
-}
-
-.hint {
-  top: 36px;
-  left: 8px;
-  font-size: 12px;
 }
 
 /* Touch pads: hidden until the device has a touch screen or a finger is seen (.touch on #app). */
@@ -135,31 +128,6 @@ canvas {
   font-size: 13px;
 }
 
-.touch .pad-camera {
-  display: block;
-  position: fixed;
-  top: calc(8px + env(safe-area-inset-top));
-  right: calc(8px + env(safe-area-inset-right));
-  padding: 10px 14px;
-  font-size: 13px;
-}
-
-/* The pads would cover the credit and the keyboard hint means nothing on a phone. */
-.touch .hint {
-  display: none;
-}
-
-.touch .credits {
-  bottom: auto;
-  top: calc(56px + env(safe-area-inset-top));
-  right: calc(8px + env(safe-area-inset-right));
-}
-
-.touch .overlay {
-  top: calc(8px + env(safe-area-inset-top));
-  left: calc(8px + env(safe-area-inset-left));
-}
-
 /* Portrait phones (about 360-430 px wide): smaller pads so the two groups don't meet. */
 @media (max-width: 480px) {
   .touch .pads {
@@ -181,33 +149,6 @@ canvas {
   }
 }
 
-/* Leave room for the Free cam button; the stats wrap onto a second line on narrow screens. */
-.touch .overlay {
-  max-width: calc(100vw - 140px);
-}
-
-/* The postcards counter and the trials menu, in a column under the stats. */
-.menus {
-  position: fixed;
-  top: 66px;
-  left: 8px;
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
-  max-height: calc(100vh - 80px);
-  overflow-y: auto;
-}
-
-.album,
-.trials,
-.clock {
-  padding: 4px 8px;
-  background: rgb(255 255 255 / 0.75);
-  border-radius: 4px;
-  font-size: 12px;
-}
-
 .album summary,
 .trials summary,
 .clock summary {
@@ -222,12 +163,6 @@ canvas {
 
 .album .taken {
   font-weight: 600;
-}
-
-.touch .menus {
-  top: calc(60px + env(safe-area-inset-top));
-  left: calc(8px + env(safe-area-inset-left));
-  max-height: calc(100vh - 200px);
 }
 
 .trials ul {
@@ -365,30 +300,6 @@ canvas {
   display: none;
 }
 
-/* Phones: the stats, Free cam and the map credit take the top, and the credit must stay in view,
-   so the clock goes under them and the countdown lower down. */
-.touch .trial-hud {
-  top: calc(92px + env(safe-area-inset-top));
-}
-
-.touch .countdown {
-  top: 45%;
-  font-size: 72px;
-}
-
-/* Portrait phones: the pads take the bottom, so the speed sits above them. */
-@media (max-width: 480px) {
-  .touch .speed {
-    bottom: calc(124px + env(safe-area-inset-bottom));
-  }
-
-  /* the credit wraps onto two lines here, so the clock and the menus start under it */
-  .touch .trial-hud,
-  .touch .menus {
-    top: calc(112px + env(safe-area-inset-top));
-  }
-}
-
 .postcard {
   position: fixed;
   top: 50%;
@@ -453,32 +364,6 @@ canvas {
   }
 }
 
-/* The mini-map: bottom left on a desktop; on a phone, on the right under the credit and above the
-   pedals, where nothing else goes. */
-.minimap {
-  position: fixed;
-  left: 12px;
-  bottom: 12px;
-  width: 160px;
-  height: 160px;
-  pointer-events: none;
-}
-
-.touch .minimap {
-  left: auto;
-  bottom: auto;
-  top: calc(92px + env(safe-area-inset-top));
-  right: calc(12px + env(safe-area-inset-right));
-  width: 120px;
-  height: 120px;
-}
-
-@media (max-width: 480px) {
-  .touch .minimap {
-    top: calc(160px + env(safe-area-inset-top));
-  }
-}
-
 .clock-buttons {
   display: flex;
   flex-wrap: wrap;
@@ -524,16 +409,6 @@ canvas {
 .guide-arrow[hidden],
 .in-trial .guide {
   display: none;
-}
-
-.how-to-play {
-  padding: 4px 8px;
-  border: 0;
-  border-radius: 4px;
-  background: rgb(255 255 255 / 0.75);
-  color: inherit;
-  font: 12px/1.4 system-ui, sans-serif;
-  cursor: pointer;
 }
 
 /* The intro covers everything, so a tap anywhere closes it. */
@@ -609,4 +484,182 @@ canvas {
   color: #fff;
   font: 600 15px system-ui, sans-serif;
   cursor: pointer;
+}
+
+.overlay[hidden] {
+  display: none;
+}
+
+/* The menu: one button at the top left, its sections in a panel under it. */
+.menus {
+  position: fixed;
+  z-index: 5;
+  top: calc(8px + env(safe-area-inset-top));
+  left: calc(8px + env(safe-area-inset-left));
+  font-size: 13px;
+}
+
+.menus > summary {
+  width: fit-content;
+  padding: 6px 14px;
+  border-radius: 16px;
+  background: rgb(255 255 255 / 0.85);
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+
+.menus > summary::-webkit-details-marker {
+  display: none;
+}
+
+.menu-list {
+  box-sizing: border-box;
+  width: min(270px, calc(100vw - 16px));
+  max-height: calc(100vh - 60px);
+  max-height: calc(100dvh - 60px);
+  margin-top: 6px;
+  padding: 4px 12px;
+  overflow-y: auto;
+  border-radius: 8px;
+  background: rgb(255 255 255 / 0.95);
+  box-shadow: 0 4px 18px rgb(0 0 0 / 0.25);
+}
+
+.menu-list > * + * {
+  border-top: 1px solid rgb(29 35 41 / 0.12);
+}
+
+.menu-list > details > summary,
+.menu-button {
+  padding: 9px 0;
+}
+
+.menu-button {
+  display: block;
+  width: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.album ul,
+.trials ul {
+  padding-bottom: 8px;
+}
+
+/* The mini-map: bottom left on a desktop; on a phone, the top right corner, clear of the pads. */
+.minimap {
+  position: fixed;
+  left: 12px;
+  bottom: 12px;
+  width: 160px;
+  height: 160px;
+  pointer-events: none;
+}
+
+.touch .minimap {
+  top: calc(8px + env(safe-area-inset-top));
+  right: calc(10px + env(safe-area-inset-right));
+  bottom: auto;
+  left: auto;
+  width: 112px;
+  height: 112px;
+}
+
+/* The way back from the free camera, under the pointer. */
+.free-cam .pad-camera {
+  position: fixed;
+  top: calc(44px + env(safe-area-inset-top));
+  left: 50%;
+  display: block;
+  transform: translateX(-50%);
+  padding: 8px 14px;
+  font-size: 13px;
+}
+
+/* The map credit has to stay in view: on a phone, a small line between the two groups of pads. */
+.touch .credits {
+  right: calc(252px + env(safe-area-inset-right));
+  bottom: calc(4px + env(safe-area-inset-bottom));
+  left: calc(184px + env(safe-area-inset-left));
+  width: fit-content;
+  max-width: none;
+  margin: 0 auto;
+  padding: 2px 6px;
+  font-size: 10px;
+  text-align: center;
+}
+
+.touch .speed {
+  bottom: calc(42px + env(safe-area-inset-bottom));
+  font-size: 18px;
+}
+
+.touch .countdown {
+  top: 45%;
+  font-size: 72px;
+}
+
+/* a long menu scrolls rather than cover the map credit */
+.touch .menu-list {
+  max-height: calc(100vh - 92px);
+  max-height: calc(100dvh - 92px);
+}
+
+.menu-list .clock > summary::before {
+  content: "Time: ";
+}
+
+/* narrow and a little lower, clear of the trial clock */
+.touch .overlay {
+  top: calc(52px + env(safe-area-inset-top));
+  max-width: 200px;
+}
+
+/* Portrait phones: the pads take the whole bottom, so the credit and speed go above them, and the
+   pointer and the trial clock under the mini-map. */
+@media (max-width: 480px) {
+  .touch .credits {
+    right: 8px;
+    bottom: calc(114px + env(safe-area-inset-bottom));
+    left: 8px;
+  }
+
+  .touch .speed {
+    bottom: calc(154px + env(safe-area-inset-bottom));
+  }
+
+  .touch .guide,
+  .touch .trial-hud {
+    top: calc(128px + env(safe-area-inset-top));
+  }
+
+  /* the longest route name has to fit in 360 px */
+  .touch .trial-hud {
+    gap: 6px;
+    font-size: 12px;
+  }
+
+  .touch .trial-clock {
+    font-size: 16px;
+  }
+
+  .touch.free-cam .pad-camera {
+    top: calc(166px + env(safe-area-inset-top));
+  }
+
+  /* both stop short of the mini-map */
+  .touch .overlay {
+    max-width: calc(100vw - 150px);
+  }
+
+  .touch .menu-list {
+    width: calc(100vw - 142px);
+    max-height: calc(100vh - 204px);
+    max-height: calc(100dvh - 204px);
+  }
 }

@@ -71,7 +71,7 @@ Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production buil
 | Driving, 20 s each | 60 fps (the display's cap), slowest 5% of frames 59.2 fps, in Blue Area at noon, at night in rain with 40 traffic cars, and on the Margalla climb |
 | Per frame, 25 December, with the invented buildings | at most 49 draw calls and 75k triangles down Jinnah Avenue (budget: 150 draws, 300k triangles) |
 | First playable, live site, cold cache | 2.0 to 3.7 s unthrottled, 2.4 to 4.0 s on Chrome's Fast 4G (budget: 5 s on 4G); mostly building the city, not downloading |
-| Download | about 775 KB in all: JS 168 KB gzipped (budget 400 KB); map 346 KB + invented buildings 134 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
+| Download | about 775 KB in all: JS 165 KB gzipped (budget 400 KB); map 346 KB + invented buildings 134 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 
 **No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, tap the stats box and keep driving for 20 s.

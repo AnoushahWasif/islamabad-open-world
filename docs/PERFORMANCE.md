@@ -59,6 +59,21 @@ the lamp check looks 150 m for a wall instead of 500 m, and traffic joins once i
 instead of holding up the start. The new file is 134 KB gzipped. The laptop was busy and seconds
 vary a lot between sets of runs, so only compare within a row.
 
+### All of it together, 25 December 2026
+
+The build from before the three changes above against the one with the start, pointer and phone
+layout added too. Same window and local server, alternating runs, on a quieter laptop. Both drove
+the Jinnah Avenue time trial.
+
+| | Before | After |
+|---|---|---|
+| Load to first frame, four runs each | 0.57 to 0.73 s | 0.39 to 0.49 s |
+| Load with the CPU slowed 4x, two runs each | 5.8 s, 5.8 s | 3.9 s, 3.9 s |
+| Average fps, 20 s | 60.1 | 60.1 |
+| Slowest 5% | 59.2 | 59.2 |
+| Most draw calls | 46 | 47 |
+| Most triangles | 22.1k | 39.8k |
+
 ### Loading the live site
 
 From navigation to the first frame that draws the city (more than 10 draw calls), with the cache

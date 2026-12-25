@@ -4,11 +4,11 @@ A browser driving and exploration game set in a stylised Islamabad: Jinnah Avenu
 
 **Play:** [anoushahwasif.github.io/islamabad-open-world](https://anoushahwasif.github.io/islamabad-open-world/) (a phone in landscape works best).
 
-**Status:** finished on 17 December 2026, after the 12 plan-days in the [design doc](docs/ARCHITECTURE.md). Drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone.
+**Status:** finished on 17 December 2026, after the 12 plan-days in the [design doc](docs/ARCHITECTURE.md). Drive round central Islamabad and up into the Margalla Hills among traffic, by day or night and in rain or haze, collect a postcard at each of eight landmarks, and race three time trials on real roads, with a keyboard or touch pads on a phone. On 25 December the city got building fronts, fuller streets, a street to start on, a pointer to the next postcard and a phone layout.
 
-![16 seconds of the game: the car pulls away down Jinnah Avenue past Blue Area by day, the Jinnah Avenue postcard pops up with Share and Download buttons, the same road at night in rain with headlights and lamp pools in the median, then the free camera rises and flies over the road grid](docs/demo.gif)
+![17 seconds of the game: a card listing the three things to do, then the car drives down a Blue Area street between office blocks by day, the same street at night with lit windows and shopfronts, and the free camera flying over the city](docs/demo.gif)
 
-The GIF was recorded from the production build in headless Chrome on a laptop (16 s, 640 px, 10 fps, 4.1 MB). The stats box in its corner reads 60 fps throughout.
+The GIF was recorded from the production build in headless Chrome on a laptop (17 s, 560 px, 8 fps, 3.7 MB). Most of the buildings in it are invented to fill gaps in the map; see [Limitations](#limitations).
 
 ## How to play
 
@@ -78,7 +78,7 @@ Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production buil
 
 **No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, pick **Show stats** in the menu, tap the stats box and keep driving for 20 s.
 
-Tests: 568 unit tests in 33 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial and use the menus, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
+Tests: 587 unit tests in 35 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial, use the menu and check that nothing overlaps on a phone, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
 
 ## Stack
 

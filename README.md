@@ -12,7 +12,7 @@ The GIF was recorded from the production build in headless Chrome on a laptop (1
 
 ## How to play
 
-The car starts on Jinnah Avenue in Blue Area.
+The car starts in Blue Area, on Luqman Hakeem Road, one street back from Jinnah Avenue.
 
 | Key | Driving | Free camera |
 |---|---|---|

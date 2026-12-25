@@ -33,6 +33,7 @@ import type { Sky } from "../game/clock.ts";
 import type { View } from "../car/chase.ts";
 import type { Device } from "../ui/measure.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
+import { facades } from "./facade.ts";
 import type { Bounds } from "./fly.ts";
 import { FOV, verticalFov } from "./fov.ts";
 import type { Tile } from "./geometry.ts";
@@ -47,6 +48,7 @@ function geometry(m: MeshData): BufferGeometry {
   g.setAttribute("position", new BufferAttribute(m.positions, 3));
   g.setAttribute("normal", new BufferAttribute(m.normals, 3));
   g.setAttribute("color", new BufferAttribute(m.colors, 3));
+  if (m.facades) g.setAttribute("facade", new BufferAttribute(m.facades, 4));
   g.setIndex(new BufferAttribute(m.indices, 1));
   return g;
 }
@@ -249,6 +251,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       polygonOffsetUnits: -4,
     }),
   };
+  const litWindows = facades(materials.buildings);
   let night = 0;
   let sight = 1; // share of the clear-day view distance the weather allows
   let wet = 0;
@@ -343,6 +346,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
       const [e, n, up] = sky.sun.towards;
       sun.position.set(e, up, -n);
       night = Number.isFinite(sky.night) ? Math.min(1, Math.max(0, sky.night)) : 0;
+      litWindows.value = night;
       const lamp = DAY_LAMP + (1 - DAY_LAMP) * night;
       materials.lamps.color.setScalar(lamp);
       for (const m of carLamps) m.color.setHex(m === carLamps[0] ? HEADLAMP : TAIL_LAMP).multiplyScalar(lamp);

@@ -60,7 +60,7 @@ const LABELS: Record<Pad, [text: string, name: string]> = {
   handbrake: ["Hand", "Handbrake"],
 };
 
-export type TouchPads = { read(): { drive: TouchDrive; switchCamera: boolean } };
+export type TouchPads = { read(): { drive: TouchDrive; switchCamera: boolean }; toggleCamera(): void };
 
 /** Adds the pads. They're hidden by CSS until the device has a touch screen or a finger is seen. */
 export function addTouchPads(app: HTMLElement): TouchPads {
@@ -99,10 +99,12 @@ export function addTouchPads(app: HTMLElement): TouchPads {
     (pad === "left" || pad === "right" ? groups.steer : groups.pedals).append(b);
   }
 
-  const camera = button("pad-camera", "Free cam", "Switch between the car and the free camera");
-  camera.addEventListener("click", () => {
+  const toggleCamera = () => {
     switchCamera = true;
-  });
+  };
+  // the menu turns the free camera on; this shows only while it is, so there's a quick way back
+  const camera = button("pad-camera", "Back to car", "Leave the free camera and go back to the car");
+  camera.addEventListener("click", toggleCamera);
 
   // Switching apps or locking the phone can swallow the pointerup, so the gas would stick.
   window.addEventListener("blur", () => presses.clear());
@@ -112,6 +114,7 @@ export function addTouchPads(app: HTMLElement): TouchPads {
 
   app.append(groups.steer, groups.pedals, camera);
   return {
+    toggleCamera,
     read() {
       const out = { drive: presses.drive(), switchCamera };
       switchCamera = false;

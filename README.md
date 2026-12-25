@@ -12,6 +12,8 @@ The GIF was recorded from the production build in headless Chrome on a laptop (1
 
 ## How to play
 
+Three things to do: explore, find 8 postcards, and beat 3 time trials. The arrow at the top points to the nearest postcard you haven't found, in a straight line, with the distance left. A short card says all this on the first visit; any tap or key skips it, and **How to play** brings it back.
+
 The car starts in Blue Area, on Luqman Hakeem Road, one street back from Jinnah Avenue.
 
 | Key | Driving | Free camera |

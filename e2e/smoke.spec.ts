@@ -29,8 +29,14 @@ test.afterEach(() => {
   expect(problems).toEqual([]);
 });
 
-/** Opens the game and waits until it's drawing frames. */
+/** Opens the game, waits until it's drawing frames, and closes the intro. */
 async function play(page: Page): Promise<void> {
+  await open(page);
+  await page.getByRole("button", { name: "Start driving" }).click();
+  await expect(page.locator(".intro")).toBeHidden();
+}
+
+async function open(page: Page): Promise<void> {
   const maps = ["map/city.json", "map/terrain.json", "map/lanes.json"].map((f) => page.waitForResponse((r) => r.url().endsWith(f) && r.status() === 200));
   await page.goto("./");
   await Promise.all(maps);
@@ -46,6 +52,26 @@ test("loads the city and draws it with no errors", async ({ page }) => {
   await expect(page.locator("canvas.minimap")).toBeVisible();
   await expect(page.locator(".credits")).toContainText("OpenStreetMap");
   await expect(page.locator(".speed")).toHaveText("0 km/h");
+});
+
+test("says what the game is about on the first visit, then points to a postcard", async ({ page, isMobile }) => {
+  await open(page);
+  const intro = page.getByRole("dialog", { name: "Islamabad Open World" });
+  await expect(intro).toContainText("Find 8 postcards");
+  await expect(intro).toContainText("Beat 3 time trials");
+  // all of the card is on screen, the button included
+  const [card, size] = [await intro.boundingBox(), page.viewportSize()];
+  expect(card && size && card.y >= 0 && card.y + card.height <= size.height).toBe(true);
+  // a tap outside the card, or a key, skips it
+  if (isMobile) await page.touchscreen.tap(20, 200);
+  else await page.keyboard.press("KeyW");
+  await expect(intro).toBeHidden();
+  await expect(page.locator(".guide")).toHaveText(/▲.+ · [\d.]+ k?m$/);
+  // not again on the next visit, unless asked for
+  await open(page);
+  await expect(intro).toBeHidden();
+  await page.getByRole("button", { name: "How to play" }).click();
+  await expect(intro).toBeVisible();
 });
 
 test("drives with the keyboard", async ({ page, isMobile }) => {

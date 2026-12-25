@@ -9,6 +9,8 @@ export type Walls = {
   cell: number;
   /** ae, an, be, bn for each segment; outlines are counter-clockwise, so outside is on the right. */
   segments: Float64Array;
+  /** which building (its place in the list) each segment belongs to */
+  owners: Uint32Array;
   cells: Map<string, number[]>;
 };
 
@@ -16,8 +18,9 @@ const key = (ix: number, iy: number) => `${ix},${iy}`;
 
 export function buildWalls(buildings: Building[], cell = CELL): Walls {
   const flat: number[] = [];
+  const owners: number[] = [];
   const cells = new Map<string, number[]>();
-  for (const b of buildings) {
+  buildings.forEach((b, owner) => {
     const o = b.outline;
     const count = o.length / 2;
     for (let i = 0; i < count; i++) {
@@ -26,6 +29,7 @@ export function buildWalls(buildings: Building[], cell = CELL): Walls {
       if (ae === be && an === bn) continue;
       const index = flat.length / 4;
       flat.push(ae, an, be, bn);
+      owners.push(owner);
       // A segment goes into every cell its bounding box touches.
       for (let ix = Math.floor(Math.min(ae, be) / cell); ix <= Math.floor(Math.max(ae, be) / cell); ix++) {
         for (let iy = Math.floor(Math.min(an, bn) / cell); iy <= Math.floor(Math.max(an, bn) / cell); iy++) {
@@ -36,8 +40,8 @@ export function buildWalls(buildings: Building[], cell = CELL): Walls {
         }
       }
     }
-  }
-  return { cell, segments: Float64Array.from(flat), cells };
+  });
+  return { cell, segments: Float64Array.from(flat), owners: Uint32Array.from(owners), cells };
 }
 
 /** Indexes of the segments that might be within `radius` of the point (each listed once). */
@@ -57,14 +61,16 @@ export function segment(w: Walls, i: number): [number, number, number, number] {
   return [s[4 * i] ?? 0, s[4 * i + 1] ?? 0, s[4 * i + 2] ?? 0, s[4 * i + 3] ?? 0];
 }
 
-/** True if the point is inside a building: an odd number of walls cross the line from it `reach`
- * metres east. A building wider than `reach` can be missed, and one straddling the line's end can
- * make an outside point look inside; callers use this to leave things out, where that's harmless. */
+/** True if the point is inside a building. Outlines are counter-clockwise, so looking east a wall
+ * running north is a way out of its building and one running south a way in: a building with more
+ * ways out than in has the point inside it. Each is judged by its own walls, so what stands beyond
+ * or overlaps it makes no difference. A point more than `reach` metres from its building's wall can
+ * be missed. */
 export function insideBuilding(w: Walls, east: number, north: number, reach = 500): boolean {
   if (!Number.isFinite(east) || !Number.isFinite(north)) return false;
   const iy = Math.floor(north / w.cell);
   const seen = new Set<number>();
-  let crossings = 0;
+  const waysOut = new Map<number, number>();
   for (let ix = Math.floor(east / w.cell); ix <= Math.floor((east + reach) / w.cell); ix++) {
     for (const i of w.cells.get(key(ix, iy)) ?? []) {
       if (seen.has(i)) continue;
@@ -72,8 +78,10 @@ export function insideBuilding(w: Walls, east: number, north: number, reach = 50
       const [ae, an, be, bn] = segment(w, i);
       if (an > north === bn > north) continue;
       const x = ae + ((north - an) / (bn - an)) * (be - ae);
-      if (x > east && x <= east + reach) crossings++;
+      if (x <= east || x > east + reach) continue;
+      const owner = w.owners[i] ?? 0;
+      waysOut.set(owner, (waysOut.get(owner) ?? 0) + (bn > an ? 1 : -1));
     }
   }
-  return crossings % 2 === 1;
+  return [...waysOut.values()].some((n) => n > 0);
 }

@@ -75,6 +75,26 @@ describe("insideBuilding", () => {
     expect(insideBuilding(w, 100, 30)).toBe(false);
   });
 
+  it("isn't fooled by a building straddling the end of its reach", () => {
+    expect(insideBuilding(w, -195, 10, 500)).toBe(false); // the small one's near wall is in reach, its far wall isn't
+    expect(insideBuilding(w, 100, 10, 205)).toBe(true);
+  });
+
+  it("knows a point in a building with another inside or overlapping it", () => {
+    const inner: Building = { ...small, id: 3, outline: [120, 5, 130, 5, 130, 15, 120, 15] };
+    const over: Building = { ...small, id: 4, outline: [150, 0, 250, 0, 250, 20, 150, 20] };
+    const both = buildWalls([big, inner, over]);
+    for (const e of [50, 125, 140, 170, 240]) expect(insideBuilding(both, e, 10)).toBe(true);
+    expect(insideBuilding(both, 260, 10)).toBe(false);
+  });
+
+  it("copes with an outline that folds back along the same line, as a few in OSM do", () => {
+    const spike = buildWalls([{ ...small, outline: [0, 0, 20, 0, 20, 10, 20, 30, 20, 10, 20, 20, 0, 20] }]);
+    expect(insideBuilding(spike, 5, 15)).toBe(true);
+    expect(insideBuilding(spike, 5, 25)).toBe(false);
+    expect(insideBuilding(spike, -5, 15)).toBe(false);
+  });
+
   it("says no for a broken point", () => {
     expect(insideBuilding(w, Number.NaN, 10)).toBe(false);
   });

@@ -44,7 +44,7 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
   Start puts the car on the start line and counts down 3-2-1. An amber post marks the next gate and a green one the finish, and the finish card shows the time against your best. The clock counts game time, and each gate's time comes from where in the frame the car crossed it, so the result is the same at 30 or 144 fps. The tests drive every route with the real car and walls: 3:58.47, 2:23.67 and 1:00.78, without hitting a wall or leaving the road. Postcards taken during a run wait until it ends.
 - **A mini-map**, turned so the car points up, shows roads, parks and water within 450 m, the next gate (pinned to the rim when it's further) and the landmarks still to find. The map is drawn once at load. Each frame copies only the patch around the car, from an image kept off the GPU: with the CPU slowed 4x, that took the mini-map from 5.9 ms to 3.4 ms a frame.
 - **A 20-minute day.** The game starts at 10:00 and the sun moves as it would over Islamabad on today's date. For 16 December it rises at about 07:10 and sets at 17:05, against the published 07:06 and 17:01 (the gap is the equation of time, which is left out). The sky and light blend through day, golden hour, twilight and night. The Time and weather menu jumps to morning (an hour after today's sunrise), noon, evening or night, or pauses the clock.
-- **Street lamps at night**: 2,978 of them, every 40 m along the main roads. On a dual carriageway they stand in one row down the middle of the median, as on Jinnah Avenue. Each has a glowing head and a pool of light on the road. Real lights per lamp would be too slow on a phone, so a pool is a fan of triangles added on top of the road. The car has headlights (one real spotlight), head lamps and tail lamps.
+- **Street lamps at night**: 3,121 of them, every 40 m along the main roads. On a dual carriageway they stand in one row down the middle of the median, as on Jinnah Avenue. Each has a glowing head and a pool of light on the road. Real lights per lamp would be too slow on a phone, so a pool is a fan of triangles added on top of the road. The car has headlights (one real spotlight), head lamps and tail lamps.
 - **Weather**: clear, haze, rain, or changing (a fixed run of 3-minute spells that starts clear), blending over about 20 s.
   - **Rain** cuts grip to 60%, so braking from 30 m/s takes 1.7 times as far (tested with the real car). It also darkens the roads and the sky and drops streaks round the camera.
   - **Haze** brings the fog in to about 360 m, and tiles past the fog aren't drawn: 7 tiles and 28 draws, against 16 and 43 on a clear day.
@@ -58,7 +58,7 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - **Progress is saved on the device**, as which postcards were taken and when, and the best time on each route. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
-- The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn. A tile is built when it's about to come into view: the 16 or so round the car before the first frame, then at most one a frame as you drive.
+- The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn. A tile is built when it's about to come into view: the ones on screen before the first frame, then at most one a frame as you drive.
 - **Buildings have windows, floor lines, balconies, doors and shopfronts**, drawn by a small shader from numbers on each wall, so they add no textures or draw calls. Roofs get a parapet, a stair hut and usually a water tank. About a third of the rooms light up at night. Colours and styles are picked from the building's OSM id, so they're invented but the same on every visit.
 - Everything is built in code. There are no textures or downloaded models.
 
@@ -69,15 +69,14 @@ Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production buil
 | | |
 |---|---|
 | Driving, 20 s each | 60 fps (the display's cap), slowest 5% of frames 59.2 fps, in Blue Area at noon, at night in rain with 40 traffic cars, and on the Margalla climb |
-| Per frame | at most 47 draw calls and 36k triangles (budget: 150 draws, 300k triangles); 28 draws in haze |
+| Per frame, 25 December, with the invented buildings | at most 49 draw calls and 75k triangles down Jinnah Avenue (budget: 150 draws, 300k triangles) |
 | First playable, live site, cold cache | 2.0 to 3.7 s unthrottled, 2.4 to 4.0 s on Chrome's Fast 4G (budget: 5 s on 4G); mostly building the city, not downloading |
-| Download | 636 KB in all: JS 163 KB gzipped (budget 400 KB); map 346 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
-| Whole city | 297 tiles, 501k triangles; only tiles inside the fog are drawn |
+| Download | about 775 KB in all: JS 168 KB gzipped (budget 400 KB); map 346 KB + invented buildings 134 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 
 **No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, tap the stats box and keep driving for 20 s.
 
-Tests: 512 unit tests in 29 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial and use the menus, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
+Tests: 568 unit tests in 33 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial and use the menus, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
 
 ## Stack
 
@@ -163,8 +162,9 @@ The city comes from one OpenStreetMap extract of the box 33.680-33.755 N, 73.020
 The map file is 1.41 MB, 346 KB gzipped, against a 3 MB budget. Numbers come from `reports/map-stats.json`.
 
 What that means for the look:
-- **Many buildings are missing.** Plenty of houses in these sectors aren't mapped in OSM.
-- **Heights are mostly guesses.** Only 15 of the 4,603 buildings have a height tag (one of them reads "r") and 74 a level count, so the rest get a default by type, varied a little per building and the same on every build.
+- **Most of the buildings you see are invented.** Plenty of houses in these sectors aren't mapped in OSM, so `scripts/build-fillers.ts` adds 11,661 made-up ones along streets in built-up areas, next to the 4,560 real ones. They're kept in their own file, `public/map/fillers.json`, and are never mixed into the OSM data. Don't use them to find a real address.
+- **Where invented buildings don't go:** on or against roads, footpaths, parks, water, landmarks and real buildings (tested on the committed file); within 60 m of a military or diplomatic site OSM marks; in the government quarter (F-5 and G-5); or anywhere south of Srinagar Highway. OSM doesn't mark every playground or graveyard, so one could still stand where there's really open ground.
+- **Heights are mostly guesses.** Only 15 of the 4,603 buildings have a height tag (one of them reads "r") and 74 a level count, so the rest get a guess from the type, the size of the footprint and whether it's in Blue Area (4 to 13 storeys there, mostly 1 to 3 elsewhere). The guesses are the same on every build.
 - **Building names are left out.** Most are shops and offices.
 - **Military and diplomatic sites are blank on purpose.**
 
@@ -175,6 +175,7 @@ node scripts/fetch-osm.ts       # download to data/raw/ (git-ignored), with retr
 rm config/osm.sha256            # only if you mean to replace the pinned extract
 node scripts/fetch-osm.ts pin   # record the new SHA-256
 node scripts/build-map.ts       # refuses an extract that doesn't match its pin
+node scripts/build-fillers.ts   # the invented buildings, worked out from the new map
 ```
 
 ## Terrain data

@@ -25,7 +25,7 @@ Pipeline (scripts run by hand, not in the game):
 2. Its SHA-256 is recorded in `config/osm.sha256`. Later runs refuse a raw file that doesn't match, unless you re-pin it on purpose.
 3. `scripts/build-map.ts` converts it into compact game files in `public/map/`. Those are committed, so building the site never calls Overpass.
 
-The converter keeps only what the game draws. It uses a tag whitelist: road type, name, lanes, oneway, bridge/layer; building type, levels and height; parks, woods, grass and water. Everything else is dropped: addresses, phone numbers, opening hours and operators. Military areas and diplomatic sites are dropped entirely.
+The converter keeps only what the game draws. It uses a tag whitelist: road type, name, lanes, oneway, bridge/layer; building type, levels and height; parks, woods, grass and water. The gaps are filled with invented buildings, made by `scripts/build-fillers.ts` into their own file (`fillers.json`) so they can't be mistaken for map data. Everything else is dropped: addresses, phone numbers, opening hours and operators. Military areas and diplomatic sites are dropped entirely.
 
 Coordinates are projected onto a flat local plane around the box centre (metres east and north). Over 8 km the error is under 0.1%.
 

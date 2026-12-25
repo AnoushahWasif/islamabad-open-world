@@ -36,7 +36,8 @@ import { tileInView, VIEW_DISTANCE } from "./culling.ts";
 import { facades } from "./facade.ts";
 import type { Bounds } from "./fly.ts";
 import { FOV, verticalFov } from "./fov.ts";
-import type { Tile } from "./geometry.ts";
+import type { PlannedTile, Tile } from "./geometry.ts";
+import { tilesToBuild } from "./loading.ts";
 import type { MeshData } from "./mesh.ts";
 import { GROUND } from "./palette.ts";
 
@@ -201,7 +202,7 @@ export type World = {
 
 /** `floor` is the height of the plain drawn around the map, past the edge of the terrain.
  * `landmarks` is the modelled landmarks, drawn whole: a few hundred triangles, one draw call. */
-export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bounds, floor: number, landmarks?: MeshData): World {
+export function createWorld(canvas: HTMLCanvasElement, tiles: readonly PlannedTile[], bounds: Bounds, floor: number, landmarks?: MeshData): World {
   const renderer = new WebGLRenderer({
     canvas,
     antialias: window.devicePixelRatio <= 1,
@@ -258,7 +259,9 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
   const rain = rainStreaks();
   scene.add(rain.lines);
 
-  const placed = tiles.map((tile) => {
+  const placed: { centre: [number, number]; meshes: Mesh[] }[] = [];
+  const waiting = new Set(tiles);
+  const add = (tile: Tile) => {
     const meshes = (["ground", "roads", "buildings", "lamps", "glow"] as const)
       .filter((layer) => tile[layer].indices.length > 0)
       .map((layer) => {
@@ -267,8 +270,8 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
         return m;
       });
     for (const m of meshes) scene.add(m);
-    return { centre: tile.centre, meshes };
-  });
+    placed.push({ centre: tile.centre, meshes });
+  };
 
   if (landmarks && landmarks.indices.length > 0) {
     scene.add(new Mesh(geometry(landmarks), new MeshLambertMaterial({ vertexColors: true, side: DoubleSide })));
@@ -324,6 +327,10 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: Tile[], bounds: Bo
           out.setXYZ(i * 2 + 1, x + 0.15, y - STREAK, z);
         }
         out.needsUpdate = true;
+      }
+      for (const t of tilesToBuild(waiting, [e, n])) {
+        waiting.delete(t);
+        add(t.build());
       }
       let shown = 0;
       for (const p of placed) {

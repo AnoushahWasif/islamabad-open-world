@@ -21,7 +21,7 @@ import { addAlbum, drawPostcard, PostcardPanel } from "./ui/postcard.ts";
 import { addTouchPads, combine } from "./ui/touch.ts";
 import { TrialsUi } from "./ui/trials.ts";
 import { flyFrom, flyView, MIN_UP, stepFly, type Bounds } from "./world/fly.ts";
-import { buildTiles, ROAD_Y } from "./world/geometry.ts";
+import { planTiles, ROAD_Y } from "./world/geometry.ts";
 import { meshHeightAt } from "./world/ground.ts";
 import { VIEW_DISTANCE } from "./world/culling.ts";
 import { lanesFrom, type Lane } from "./traffic/graph.ts";
@@ -77,7 +77,7 @@ async function start(app: HTMLElement): Promise<void> {
   const models = buildLandmarks(landmarks, ground);
   const track = { walls: buildWalls([...city.buildings, ...models.footprints]), bounds, ground };
   const lamps = lampSpots(city.roads, track.walls);
-  const world = createWorld(canvas, buildTiles(city, terrain, lamps), bounds, terrain.base, models.mesh);
+  const world = createWorld(canvas, planTiles(city, terrain, lamps), bounds, terrain.base, models.mesh);
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();

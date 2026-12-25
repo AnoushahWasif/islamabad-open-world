@@ -58,7 +58,7 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - **Progress is saved on the device**, as which postcards were taken and when, and the best time on each route. A save that's corrupt, from another version or edited by hand is ignored or trimmed instead of trusted, and a browser that blocks storage still plays, with a note that progress lasts for this visit only.
 - **The Margallas show as hills.** The ground turns green as it climbs above the city or gets steep; OpenStreetMap maps little of the forest inside the box.
 - The map file is checked before use, and a broken or missing file shows a plain message instead of a blank page.
-- The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn.
+- The city is cut into 500 m tiles, and only tiles within the 800 m fog distance are drawn. A tile is built when it's about to come into view: the 16 or so round the car before the first frame, then at most one a frame as you drive.
 - **Buildings have windows, floor lines, balconies, doors and shopfronts**, drawn by a small shader from numbers on each wall, so they add no textures or draw calls. Roofs get a parapet, a stair hut and usually a water tank. About a third of the rooms light up at night. Colours and styles are picked from the building's OSM id, so they're invented but the same on every visit.
 - Everything is built in code. There are no textures or downloaded models.
 
@@ -141,7 +141,7 @@ flowchart LR
 - **Traffic cars follow their lane's line exactly**: they don't steer round anything, change lanes or overtake.
 
 **Testing and performance**
-- **No phone numbers yet.** The performance budgets are for a mid-range phone, but every number above is from a laptop ([#42](https://github.com/AnoushahWasif/islamabad-open-world/issues/42) waits on a phone run). The whole city is still built at load: the tiles alone take 0.3 to 0.4 s on the laptop (timed in Node), and a phone is slower.
+- **No phone numbers yet.** The performance budgets are for a mid-range phone, but every number above is from a laptop. With the laptop's CPU slowed 4x the game takes about 4 s to appear, which is only a stand-in for a phone.
 - **The smoke tests run in Chromium only**, with software rendering in CI. Safari, which every iPhone browser uses, and Firefox aren't tested automatically.
 
 ## Map data

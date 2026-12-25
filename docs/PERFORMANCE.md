@@ -33,6 +33,18 @@ phone-sized window (844×390 at pixel ratio 1.5), headless Chrome with the GPU o
 An earlier set of three runs each had one 6.25 s load on the new build that didn't come back.
 60 fps is the display's cap, so this doesn't show what the shader costs a phone's GPU.
 
+### Building tiles as they come into view, 25 December 2026
+
+Every tile used to be built before the first frame. Now only the ones in view are, and the rest one
+a frame as the car gets near ([#42](https://github.com/AnoushahWasif/islamabad-open-world/issues/42)). Same phone-sized window and local server as
+above, before and after in alternating runs. The laptop was busy with other work, so compare the
+columns rather than trusting the seconds.
+
+| Load to first frame | Before | After |
+|---|---|---|
+| Full speed, four runs each | 1.92 to 2.42 s | 1.06 to 1.55 s |
+| CPU slowed 4x, two runs each | 9.1 s, 10.0 s | 3.6 s, 4.2 s |
+
 ### Loading the live site
 
 From navigation to the first frame that draws the city (more than 10 draw calls), with the cache
@@ -44,8 +56,8 @@ off, three runs each. 636 KB goes over the wire every time.
 | Chrome's Fast 4G (9 Mbit/s down, 1.5 up, 160 ms latency) | 2.43 s, 3.65 s, 4.02 s |
 
 Both are under the 5 s budget, but most of that time is the laptop's CPU building the city, not
-the download: the throttled runs overlap the unthrottled ones. A phone's CPU is slower, which is
-what [#42](https://github.com/AnoushahWasif/islamabad-open-world/issues/42) (build tiles as they come into view) is for.
+the download: the throttled runs overlap the unthrottled ones. These were taken before tiles were
+built on demand.
 
 ### Where load time goes
 

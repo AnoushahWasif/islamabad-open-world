@@ -55,6 +55,7 @@ const ROADS: Record<RoadKind, { colour: string; min: number; order: number }> = 
 };
 const AREAS = { water: "#3d6f99", park: "#2f4f3a", wood: "#2f4f3a", grass: "#34503d" } as const;
 const BACKGROUND = "rgb(29 35 41 / 0.8)";
+const GOAL = "#ffd23f"; // the same yellow as the pointer's arrow
 const hex = (colour: number) => `#${colour.toString(16).padStart(6, "0")}`;
 
 function drawCity(city: City, bounds: Bounds): { image: HTMLCanvasElement; size: ImageSize } {
@@ -122,7 +123,7 @@ export class Minimap {
     this.size = drawn.size;
   }
 
-  draw(car: { east: number; north: number; yaw: number }, gate: { at: Point; finish: boolean } | undefined, landmarks: readonly Placed[]): void {
+  draw(car: { east: number; north: number; yaw: number }, gate: { at: Point; finish: boolean } | undefined, landmarks: readonly Placed[], goal?: Placed): void {
     const dpr = Math.min(window.devicePixelRatio || 1, MAX_DPR);
     const side = Math.round(this.canvas.clientWidth * dpr);
     if (side <= 0) return; // hidden
@@ -131,7 +132,7 @@ export class Minimap {
       this.canvas.height = side;
     }
     // nothing on it has moved (parked, or paused on a card): keep the last picture
-    const key = [car.east.toFixed(1), car.north.toFixed(1), car.yaw.toFixed(3), side, gate?.at.join(), gate?.finish, landmarks.length].join("|");
+    const key = [car.east.toFixed(1), car.north.toFixed(1), car.yaw.toFixed(3), side, gate?.at.join(), gate?.finish, landmarks.length, goal?.id].join("|");
     if (key === this.last) return;
     this.last = key;
     const ctx = this.canvas.getContext("2d");
@@ -169,8 +170,13 @@ export class Minimap {
     ctx.strokeStyle = "#ffffff";
     for (const l of landmarks) {
       const p = at([l.east, l.north], 4 * dpr);
-      if (p.edge) continue;
+      // the one the pointer names stays on the rim when it's further away than the map shows
+      if (p.edge && l !== goal) continue;
       dot(p.x, p.y, 3.5 * dpr);
+      if (l === goal) {
+        ctx.fillStyle = GOAL;
+        ctx.fill();
+      }
       ctx.stroke();
     }
 

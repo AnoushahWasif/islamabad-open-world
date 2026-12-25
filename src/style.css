@@ -496,3 +496,117 @@ canvas {
   background: #d9dde0;
   color: #1d2329;
 }
+
+/* The pointer to the nearest postcard: top middle, out of the way while a trial runs. */
+.guide {
+  position: fixed;
+  top: calc(8px + env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 5px 12px;
+  border-radius: 16px;
+  background: rgb(29 35 41 / 0.82);
+  color: #fff;
+  font: 600 14px system-ui, sans-serif;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.guide-arrow {
+  color: #ffd23f;
+  font-size: 16px;
+  line-height: 1;
+}
+
+.guide-arrow[hidden],
+.in-trial .guide {
+  display: none;
+}
+
+.how-to-play {
+  padding: 4px 8px;
+  border: 0;
+  border-radius: 4px;
+  background: rgb(255 255 255 / 0.75);
+  color: inherit;
+  font: 12px/1.4 system-ui, sans-serif;
+  cursor: pointer;
+}
+
+/* The intro covers everything, so a tap anywhere closes it. */
+.intro {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 12px;
+  overflow-y: auto;
+  background: rgb(17 22 28 / 0.55);
+}
+
+.intro[hidden] {
+  display: none;
+}
+
+.intro-card {
+  box-sizing: border-box;
+  width: min(440px, 100%);
+  padding: 18px 22px;
+  border-radius: 10px;
+  background: #fffdf8;
+  box-shadow: 0 8px 30px rgb(0 0 0 / 0.35);
+}
+
+.intro-card h1 {
+  margin: 0 0 8px;
+  font-size: 22px;
+}
+
+.intro-goals {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.intro-goals li {
+  padding: 5px 0 5px 12px;
+  border-left: 4px solid #1f9d63;
+}
+
+.intro-goals li + li {
+  margin-top: 6px;
+}
+
+.intro-goals strong {
+  display: block;
+}
+
+.intro-card p {
+  margin: 10px 0;
+  color: #4a545d;
+  font-size: 13px;
+}
+
+.intro-touch,
+.touch .intro-keys {
+  display: none;
+}
+
+.touch .intro-touch {
+  display: block;
+}
+
+.intro-card button {
+  width: 100%;
+  padding: 11px;
+  border: 0;
+  border-radius: 6px;
+  background: #1d2329;
+  color: #fff;
+  font: 600 15px system-ui, sans-serif;
+  cursor: pointer;
+}

@@ -2,6 +2,7 @@ import { DT, runSteps, slope } from "./car/car.ts";
 import { chaseView, followYaw, type View } from "./car/chase.ts";
 import { spawn } from "./car/spawn.ts";
 import { advance, declination, presets, skyFor, START_HOUR, sunAt } from "./game/clock.ts";
+import { nextPostcard } from "./game/guide.ts";
 import { place, reached } from "./game/landmarks.ts";
 import { approach, changing, grip, target, weathered, type Kind, type Mode } from "./game/weather.ts";
 import { postcardView, postcardZoom } from "./game/postcard.ts";
@@ -14,7 +15,9 @@ import { project } from "./map/projection.ts";
 import { buildWalls } from "./map/walls.ts";
 import { ClockUi } from "./ui/clock.ts";
 import { addCredits } from "./ui/credits.ts";
+import { Pointer } from "./ui/guide.ts";
 import { listen } from "./ui/input.ts";
+import { Intro } from "./ui/intro.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
 import { Minimap, toFind } from "./ui/minimap.ts";
 import { formatStats, smoothFps } from "./ui/overlay.ts";
@@ -124,6 +127,8 @@ async function start(app: HTMLElement): Promise<void> {
   });
   const minimap = new Minimap(app, city, bounds);
   let unfound = toFind(landmarks, saves);
+  const pointer = new Pointer(app);
+  let goal = nextPostcard(landmarks, saves, { east: START[0], north: START[1] });
 
   // Postcards taken during a trial wait until it's over, so a card never covers the road mid-run.
   let trial: Trial | undefined;
@@ -155,6 +160,7 @@ async function start(app: HTMLElement): Promise<void> {
       showWaiting();
     },
   });
+  new Intro(app, menus, { postcards: landmarks.length, trials: routes.length }, deviceStorage());
   let view: View = chaseView(car, cameraYaw, track.walls, ground);
   let fly = flyFrom(view);
   let free = false;
@@ -256,7 +262,9 @@ async function start(app: HTMLElement): Promise<void> {
     else overlay.textContent = formatStats({ fps, ...stats });
     trials.update(trial, car.speed);
     const next = gate && trial ? { at: gate, finish: trial.next === trial.route.gates.length - 1 } : undefined;
-    minimap.draw(car, next, unfound);
+    goal = nextPostcard(landmarks, saves, car, goal);
+    pointer.update(car, goal);
+    minimap.draw(car, next, unfound, trial ? undefined : goal);
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);

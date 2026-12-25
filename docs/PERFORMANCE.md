@@ -45,6 +45,20 @@ columns rather than trusting the seconds.
 | Full speed, four runs each | 1.92 to 2.42 s | 1.06 to 1.55 s |
 | CPU slowed 4x, two runs each | 9.1 s, 10.0 s | 3.6 s, 4.2 s |
 
+### Invented buildings, 25 December 2026
+
+Adding 11,661 buildings to the 4,560 real ones, same window and server as above.
+
+| | Before | After |
+|---|---|---|
+| Load with the CPU slowed 4x, four alternating runs | 3.35 to 4.68 s, median 3.98 | 2.81 to 4.99 s, median 3.46 |
+| Driving down Jinnah Avenue, 20 s | 60 fps, 48 draws, 41k triangles | 60 fps, 49 draws, 75k triangles |
+
+Three changes pay for the extra buildings: tiles behind the camera wait until after the first frame,
+the lamp check looks 150 m for a wall instead of 500 m, and traffic joins once its file arrives
+instead of holding up the start. The new file is 134 KB gzipped. The laptop was busy and seconds
+vary a lot between sets of runs, so only compare within a row.
+
 ### Loading the live site
 
 From navigation to the first frame that draws the city (more than 10 draw calls), with the cache

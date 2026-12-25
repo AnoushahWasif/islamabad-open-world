@@ -4,6 +4,7 @@ import { describe, expect, it } from "vitest";
 import { DT, runSteps, type Car, type CarInput } from "../src/car/car.ts";
 import { BOX } from "../src/map/area.ts";
 import { project } from "../src/map/projection.ts";
+import { validateFillers } from "../src/map/fillers.ts";
 import { validateCity } from "../src/map/schema.ts";
 import { validateTerrain } from "../src/map/terrain.ts";
 import { buildWalls } from "../src/map/walls.ts";
@@ -228,6 +229,7 @@ describe("the route list", () => {
 
 const read = (f: string) => JSON.parse(readFileSync(new URL(`../public/map/${f}`, import.meta.url), "utf8"));
 const city = validateCity(read("city.json"));
+const fillers = validateFillers(read("fillers.json"));
 const terrain = validateTerrain(read("terrain.json"));
 const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
 const graph = roadGraph(city);
@@ -274,7 +276,7 @@ describe("the routes on the real map", () => {
  * using the real car, walls and hills. If it can finish, a player can. */
 function drive(r: PlacedRoute): { trial: Trial; hits: number; off: number } {
   const path = roadPath(r)?.points ?? [];
-  const track = { walls: buildWalls(city.buildings), bounds: { west: -1e4, east: 1e4, south: -1e4, north: 1e4 }, ground };
+  const track = { walls: buildWalls([...city.buildings, ...fillers]), bounds: { west: -1e4, east: 1e4, south: -1e4, north: 1e4 }, ground };
   let car: Car = startPose(city, r);
   let trial = startTrial(r);
   let carry = 0;

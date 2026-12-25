@@ -35,7 +35,7 @@ import type { Device } from "../ui/measure.ts";
 import { tileInView, VIEW_DISTANCE } from "./culling.ts";
 import { facades } from "./facade.ts";
 import type { Bounds } from "./fly.ts";
-import { FOV, verticalFov } from "./fov.ts";
+import { FOV, horizontalHalf, verticalFov } from "./fov.ts";
 import type { PlannedTile, Tile } from "./geometry.ts";
 import { tilesToBuild } from "./loading.ts";
 import type { MeshData } from "./mesh.ts";
@@ -328,7 +328,7 @@ export function createWorld(canvas: HTMLCanvasElement, tiles: readonly PlannedTi
         }
         out.needsUpdate = true;
       }
-      for (const t of tilesToBuild(waiting, [e, n])) {
+      for (const t of tilesToBuild(waiting, view, horizontalHalf(camera.aspect))) {
         waiting.delete(t);
         add(t.build());
       }

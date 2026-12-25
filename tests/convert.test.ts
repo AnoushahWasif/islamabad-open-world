@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { unproject } from "../src/map/projection.ts";
-import { LIMITS, validateCity } from "../src/map/schema.ts";
+import { LIMITS, validateCity, type Building } from "../src/map/schema.ts";
 import { ATTRIBUTION, buildingHeight, cleanName, convert, MAX_ELEMENTS, parseMetres } from "../scripts/osm/convert.ts";
 
 type Tags = Record<string, string>;
@@ -90,15 +90,26 @@ describe("buildings", () => {
     const junks: Tags[] = [{ height: "r" }, { height: "9000" }, { "building:levels": "0" }, { "building:levels": "two" }];
     for (const junk of junks) {
       const h = buildingHeight(7, "apartments", tags(junk));
-      expect(h).toBeGreaterThanOrEqual(18 * 0.85);
-      expect(h).toBeLessThanOrEqual(18 * 1.15);
+      expect(h).toBeGreaterThanOrEqual(4 * 3.2);
+      expect(h).toBeLessThanOrEqual(8 * 3.2 + 1.2);
     }
   });
 
   it("gives the same default height on every build, varied between buildings", () => {
     expect(buildingHeight(42, "other", {})).toBe(buildingHeight(42, "other", {}));
     const heights = Array.from({ length: 50 }, (_, i) => buildingHeight(i + 1, "other", {}));
-    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(1.2); // 6.5 m ± 15%
+    expect(Math.max(...heights) - Math.min(...heights)).toBeGreaterThan(5); // one storey to three
+  });
+
+  it("makes sheds low, big buildings taller, and Blue Area offices taller still", () => {
+    const average = (area: number, blue: boolean, kind: Building["kind"] = "other") =>
+      Array.from({ length: 300 }, (_, i) => buildingHeight(i + 1, kind, {}, area, blue)).reduce((a, b) => a + b) / 300;
+    expect(average(30, false)).toBeLessThan(5);
+    expect(average(30, true)).toBeLessThan(5);
+    expect(average(1500, false)).toBeGreaterThan(average(300, false));
+    expect(average(600, true)).toBeGreaterThan(20);
+    expect(average(600, true, "religious")).toBeLessThan(12);
+    expect(buildingHeight(1, "other", { height: "9" }, 600, true)).toBe(9); // a tag always wins
   });
 
   it("maps kinds, including mosques tagged only as places of worship", () => {

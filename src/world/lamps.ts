@@ -16,6 +16,7 @@ export const SPACING = 40; // m between lamps along a road
 export const KERB = 1.5; // m from the road's edge to the post
 const MIN_GAP = 15; // m: closer than this to another lamp (a road drawn twice, a junction) is dropped
 const CLEARANCE = 2; // m from any wall
+const REACH = 150; // m: how far to look for the wall of a building a road runs into
 export const POST_HEIGHT = 8;
 const POOL = 13; // m radius of the light round the post
 const POOL_SIDES = 12;
@@ -23,7 +24,7 @@ const POOL_SIDES = 12;
 export type Lamp = { east: number; north: number };
 
 function blocked(walls: Walls, e: number, n: number): boolean {
-  if (insideBuilding(walls, e, n)) return true;
+  if (insideBuilding(walls, e, n, REACH)) return true;
   for (const i of wallsNear(walls, e, n, CLEARANCE)) {
     const [ae, an, be, bn] = segment(walls, i);
     const [de, dn] = [be - ae, bn - an];

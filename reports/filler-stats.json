@@ -1,0 +1,10 @@
+{
+  "fillers": 11661,
+  "kinds": {
+    "commercial": 653,
+    "house": 10556,
+    "apartments": 452
+  },
+  "bytes": 429254,
+  "gzipBytes": 134479
+}

@@ -8,7 +8,7 @@ import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
 import { finishNote, GATE_RADIUS, markerSpot, placeRoutes, startPose, startTrial, stepTrial, type Trial } from "./game/trials.ts";
 import { BOX } from "./map/area.ts";
-import { loadCity, loadLanes, loadTerrain } from "./map/load.ts";
+import { loadCity, loadFillers, loadLanes, loadTerrain } from "./map/load.ts";
 import { project } from "./map/projection.ts";
 import { buildWalls } from "./map/walls.ts";
 import { ClockUi } from "./ui/clock.ts";
@@ -43,10 +43,13 @@ async function start(app: HTMLElement): Promise<void> {
 
   let city;
   let terrain;
+  let fillers;
   try {
-    [city, terrain] = await Promise.all([
+    [city, terrain, fillers] = await Promise.all([
       loadCity(`${import.meta.env.BASE_URL}map/city.json`),
       loadTerrain(`${import.meta.env.BASE_URL}map/terrain.json`),
+      // extra, like traffic: without its file the city is only emptier
+      loadFillers(`${import.meta.env.BASE_URL}map/fillers.json`).catch(() => []),
     ]);
   } catch (err) {
     status.textContent = err instanceof Error ? `Can't start: ${err.message}` : "Can't start.";
@@ -54,14 +57,10 @@ async function start(app: HTMLElement): Promise<void> {
     return;
   }
 
-  // Traffic is extra: if its file won't load or doesn't fit the map, the game runs without it.
+  // Traffic is extra, so the game starts without it and it joins when its file arrives. If that
+  // won't load or doesn't fit the map, the roads stay empty.
   let lanes: Lane[] = [];
-  try {
-    lanes = lanesFrom(city, await loadLanes(`${import.meta.env.BASE_URL}map/lanes.json`, city));
-  } catch {
-    lanes = [];
-  }
-  const spots = spotsFor(lanes);
+  let spots = spotsFor(lanes);
   const traffic = startTraffic(Date.now() >>> 0);
   // the architecture's budget: about 20 cars on phones, more on laptops
   const trafficCap = navigator.maxTouchPoints > 0 ? 20 : 40;
@@ -75,9 +74,10 @@ async function start(app: HTMLElement): Promise<void> {
   const ground = (e: number, n: number) => meshHeightAt(terrain, e, n);
   const landmarks = place();
   const models = buildLandmarks(landmarks, ground);
-  const track = { walls: buildWalls([...city.buildings, ...models.footprints]), bounds, ground };
+  const buildings = [...city.buildings, ...fillers];
+  const track = { walls: buildWalls([...buildings, ...models.footprints]), bounds, ground };
   const lamps = lampSpots(city.roads, track.walls);
-  const world = createWorld(canvas, planTiles(city, terrain, lamps), bounds, terrain.base, models.mesh);
+  const world = createWorld(canvas, planTiles({ ...city, buildings }, terrain, lamps), bounds, terrain.base, models.mesh);
   world.resize();
   window.addEventListener("resize", () => world.resize());
   status.remove();
@@ -262,6 +262,14 @@ async function start(app: HTMLElement): Promise<void> {
     requestAnimationFrame(frame);
   };
   requestAnimationFrame(frame);
+
+  loadLanes(`${import.meta.env.BASE_URL}map/lanes.json`, city)
+    .then((links) => {
+      const loaded = lanesFrom(city, links);
+      spots = spotsFor(loaded);
+      lanes = loaded;
+    })
+    .catch(() => undefined);
 }
 
 const app = document.querySelector<HTMLElement>("#app");

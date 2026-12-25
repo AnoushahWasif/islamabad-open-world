@@ -34,8 +34,9 @@ export function lookOf(b: Building, area: number): Look {
     else if (storeys > 3) style = b.kind === "apartments" || (b.kind !== "commercial" && pick < 0.45) ? "flats" : "office";
     else if (b.kind === "commercial") style = "office";
   }
-  // "other" is building=yes in OSM: the big ones are often markets, so some of them get shops
-  const shops = storeys > 0 && (b.kind === "commercial" || (b.kind === "other" && area > 600 && unitHash(b.id, 4) < 0.35));
+  // "other" is building=yes in OSM: the big and the tall ones are often markets or offices, so some get shops
+  const chance = storeys > 3 ? 0.75 : area > 600 ? 0.35 : 0;
+  const shops = storeys > 0 && (b.kind === "commercial" || (b.kind === "other" && unitHash(b.id, 4) < chance));
   const list = b.kind === "religious" ? WALL_COLOURS.religious : storeys <= 3 ? WALL_COLOURS.low : storeys < 9 ? WALL_COLOURS.mid : WALL_COLOURS.tall;
   const colour = list[Math.floor(unitHash(b.id, 2) * list.length)] ?? 0xe4d6bb;
   return { style, storeys, shops, colour, seed: Math.floor(unitHash(b.id, 3) * 100) };

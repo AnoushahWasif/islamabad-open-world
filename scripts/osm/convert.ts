@@ -4,6 +4,8 @@
 // never trusted: OSM is edited by anyone.
 
 import { BOX, ORIGIN } from "../../src/map/area.ts";
+import { inBlueArea } from "../../src/map/blue-area.ts";
+import { unitHash } from "../../src/map/hash.ts";
 import { project } from "../../src/map/projection.ts";
 import {
   LIMITS,
@@ -71,8 +73,20 @@ const BUILDING_KINDS: Record<string, BuildingKind> = {
 }; // prettier-ignore
 
 // Most buildings have no height in OSM (15 of 4,603 in the box). "other" is mostly
-// building=yes, which in these sectors is mostly two-storey houses.
-const BASE_HEIGHT: Record<BuildingKind, number> = { house: 7, apartments: 18, commercial: 12, civic: 12, religious: 10, other: 6.5 };
+// building=yes, which in these sectors is mostly houses. Storeys to pick from when there's no tag;
+// repeats make a height more common.
+const STOREYS: Record<BuildingKind, readonly number[]> = {
+  house: [2, 2, 2, 3],
+  apartments: [4, 5, 5, 6, 8],
+  commercial: [2, 3, 3, 4, 5],
+  civic: [2, 3, 3, 4],
+  religious: [3],
+  other: [1, 2, 2, 2, 2, 3],
+};
+const BIG_STOREYS = [2, 3, 3, 4]; // "other" over BIG m²: markets, offices, schools
+const BIG = 700;
+const BLUE_AREA_STOREYS = [4, 5, 5, 6, 7, 8, 9, 11, 13];
+const SHED = 60; // m²: one storey, wherever it is
 const LEVEL_HEIGHT = 3.2;
 const MIN_BUILDING_AREA = 4;
 
@@ -107,20 +121,17 @@ export function cleanName(tags: Tags): string | undefined {
   return text.length <= LIMITS.nameLength ? text : `${text.slice(0, LIMITS.nameLength - 1).trimEnd()}…`;
 }
 
-/** A stable number in [0, 1) from an id, so a building's default height is the same on every
- * build. */
-function unitHash(id: number): number {
-  let h = Math.imul(id ^ (id >>> 16), 0x45d9f3b);
-  h = Math.imul(h ^ (h >>> 16), 0x45d9f3b);
-  return ((h ^ (h >>> 16)) >>> 0) / 2 ** 32;
-}
-
-export function buildingHeight(id: number, kind: BuildingKind, tags: Tags): number {
+/** The tagged height, or else a guess from the kind, the footprint and whether it's in Blue Area.
+ * Guesses are picked by id, so they're the same on every build. */
+export function buildingHeight(id: number, kind: BuildingKind, tags: Tags, area = 300, blueArea = false): number {
   const height = parseMetres(tags.height);
   if (height !== undefined && height >= 2 && height <= 300) return height;
   const levels = parseInteger(tags["building:levels"]);
   if (levels !== undefined && levels >= 1 && levels <= 100) return levels * LEVEL_HEIGHT + 1;
-  return Math.round(BASE_HEIGHT[kind] * (0.85 + 0.3 * unitHash(id)) * 10) / 10;
+  const choices =
+    area < SHED ? [1] : blueArea && kind !== "religious" && kind !== "house" ? BLUE_AREA_STOREYS : kind === "other" && area > BIG ? BIG_STOREYS : STOREYS[kind];
+  const storeys = choices[Math.floor(unitHash(id) * choices.length)] ?? 2;
+  return Math.round((storeys * LEVEL_HEIGHT + 0.6 + 0.6 * unitHash(id, 1)) * 10) / 10;
 }
 
 const round = (v: number) => Math.round(v * 10) / 10;
@@ -236,7 +247,7 @@ function toBuilding(way: Way): Building | string {
   const t = way.tags;
   const kind: BuildingKind =
     t.amenity === "place_of_worship" ? "religious" : (BUILDING_KINDS[t.building ?? ""] ?? "other");
-  return { id: way.id, kind, height: buildingHeight(way.id, kind, t), outline: outline.flat() };
+  return { id: way.id, kind, height: buildingHeight(way.id, kind, t, signedArea(outline), inBlueArea(...centre(outline))), outline: outline.flat() };
 }
 
 function toArea(way: Way, kind: AreaKind): Area | string {
@@ -319,4 +330,20 @@ export function convert(extract: unknown): { city: City; stats: Stats } {
       dropped: Object.fromEntries(Object.entries(dropped).sort(([a], [b]) => a.localeCompare(b))),
     },
   };
+}
+
+/** What the invented buildings must keep clear of but the map file leaves out: the military and
+ * diplomatic outlines, and every footpath, busway or road the game doesn't draw. */
+export function keepClear(extract: unknown): { zones: Pair[][]; paths: Pair[][] } {
+  const elements = (extract as { elements?: unknown } | null)?.elements;
+  if (!Array.isArray(elements)) throw new Error("extract has no elements list");
+  const zones: Pair[][] = [];
+  const paths: Pair[][] = [];
+  for (const element of elements) {
+    const way = readWay(element);
+    if (typeof way === "string") continue;
+    if (EXCLUDED(way.tags)) zones.push(way.points);
+    else if (way.tags.highway) paths.push(way.points);
+  }
+  return { zones, paths };
 }

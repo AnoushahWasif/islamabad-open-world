@@ -19,6 +19,7 @@ import { Pointer } from "./ui/guide.ts";
 import { listen } from "./ui/input.ts";
 import { Intro } from "./ui/intro.ts";
 import { formatSummary, Recorder } from "./ui/measure.ts";
+import { addMenu } from "./ui/menu.ts";
 import { Minimap, toFind } from "./ui/minimap.ts";
 import { formatStats, smoothFps } from "./ui/overlay.ts";
 import { addAlbum, drawPostcard, PostcardPanel } from "./ui/postcard.ts";
@@ -88,24 +89,19 @@ async function start(app: HTMLElement): Promise<void> {
   overlay.type = "button";
   overlay.className = "overlay";
   overlay.title = "Tap to measure for 20 seconds";
+  overlay.hidden = true;
   const recorder = new Recorder();
   let result: string | undefined;
   overlay.addEventListener("click", () => {
     if (result !== undefined) result = undefined;
     else recorder.start(); // a tap while measuring starts over
   });
-  const hint = document.createElement("p");
-  hint.className = "hint";
-  hint.textContent = "W/S or arrows: drive and brake · A/D: steer · Space: handbrake · F: free camera";
-  app.append(overlay, hint);
+  app.append(overlay);
 
   const routes = placeRoutes();
   const saves = new Saves(deviceStorage(), new Set(landmarks.map((l) => l.id)), new Set(routes.map((r) => r.id)));
-  // the postcards counter and the trials menu share a column, so opening one pushes the other down
-  const menus = document.createElement("div");
-  menus.className = "menus";
-  app.append(menus);
-  const album = addAlbum(menus, landmarks, saves);
+  const menu = addMenu(app);
+  const album = addAlbum(menu.list, landmarks, saves);
   // The sun follows today's date; the time of day is the game's own.
   const decl = declination(new Date());
   let hour = START_HOUR;
@@ -114,7 +110,7 @@ async function start(app: HTMLElement): Promise<void> {
   let mode: Mode = "changing";
   let weatherTime = 0;
   let conditions = target("clear");
-  const clock = new ClockUi(menus, presets(decl), mode, {
+  const clock = new ClockUi(menu.list, presets(decl), mode, {
     set(h) {
       hour = h;
     },
@@ -144,12 +140,14 @@ async function start(app: HTMLElement): Promise<void> {
   let car = spawn(city, START, START_ROAD);
   let carry = 0;
   let cameraYaw = car.yaw;
-  const trials = new TrialsUi(app, menus, routes, (id) => saves.best(id), {
+  const trials = new TrialsUi(app, menu.list, routes, (id) => saves.best(id), {
     start(route) {
+      menu.close();
       car = startPose(city, route);
       carry = 0;
       cameraYaw = car.yaw;
       free = false;
+      app.classList.remove("free-cam");
       // trial first: closing a card shows the next waiting one unless a trial is on
       trial = startTrial(route);
       postcard.close();
@@ -160,7 +158,13 @@ async function start(app: HTMLElement): Promise<void> {
       showWaiting();
     },
   });
-  new Intro(app, menus, { postcards: landmarks.length, trials: routes.length }, deviceStorage());
+  menu.add("Free camera", () => pads.toggleCamera());
+  const intro = new Intro(app, { postcards: landmarks.length, trials: routes.length }, deviceStorage());
+  menu.add("How to play", () => intro.open());
+  const stats = menu.add("Show stats", () => {
+    overlay.hidden = !overlay.hidden;
+    stats.textContent = overlay.hidden ? "Show stats" : "Hide stats";
+  });
   let view: View = chaseView(car, cameraYaw, track.walls, ground);
   let fly = flyFrom(view);
   let free = false;
@@ -173,6 +177,7 @@ async function start(app: HTMLElement): Promise<void> {
     const controls = combine(input.read(), touch.drive, touch.switchCamera);
     if (controls.switchCamera) {
       free = !free;
+      app.classList.toggle("free-cam", free);
       if (free) fly = flyFrom(view);
     }
     // With the free camera on, the keys move the camera and the car rolls to a stop on its own.
@@ -253,13 +258,13 @@ async function start(app: HTMLElement): Promise<void> {
         showWaiting();
       });
     }
-    const stats = world.render(view, car, pose);
+    const drawn = world.render(view, car, pose);
     fps = smoothFps(fps, dt);
-    const summary = recorder.add({ dt, ...stats });
+    const summary = recorder.add({ dt, ...drawn });
     if (summary) result = formatSummary(summary, world.device());
     if (result !== undefined) overlay.textContent = result;
     else if (recorder.active) overlay.textContent = `Measuring, keep driving: ${Math.ceil(recorder.remaining)} s left`;
-    else overlay.textContent = formatStats({ fps, ...stats });
+    else overlay.textContent = formatStats({ fps, ...drawn });
     trials.update(trial, car.speed);
     const next = gate && trial ? { at: gate, finish: trial.next === trial.route.gates.length - 1 } : undefined;
     goal = nextPostcard(landmarks, saves, car, goal);

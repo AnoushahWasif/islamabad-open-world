@@ -1,5 +1,5 @@
 // What the game is about, on one card over the city. It shows once per device; any tap or key
-// skips it, and "How to play" in the menus brings it back.
+// skips it, and "How to play" in the menu brings it back.
 
 export const SEEN_KEY = "islamabad-open-world/intro-seen";
 
@@ -34,7 +34,7 @@ export class Intro {
   private readonly start = document.createElement("button");
   private readonly store: Store | undefined;
 
-  constructor(app: HTMLElement, menus: HTMLElement, counts: { postcards: number; trials: number }, store: Store | undefined) {
+  constructor(app: HTMLElement, counts: { postcards: number; trials: number }, store: Store | undefined) {
     this.store = store;
     const card = element("section", "intro-card");
     card.setAttribute("role", "dialog");
@@ -46,7 +46,7 @@ export class Intro {
     for (const [what, how] of [
       ["Explore", "Drive anywhere in central Islamabad, by day or night."],
       [`Find ${counts.postcards} postcards`, "Follow the arrow at the top to the nearest one."],
-      [`Beat ${counts.trials} time trials`, "Pick one from the Time trials menu."],
+      [`Beat ${counts.trials} time trials`, "Open Menu, then Time trials, and pick one."],
     ] as const) {
       const item = element("li", "");
       item.append(element("strong", "", what), ` ${how}`);
@@ -54,7 +54,7 @@ export class Intro {
     }
     // the stylesheet shows the one that fits the device
     const touch = element("p", "intro-touch", "Steer with your left thumb, gas and brake with your right.");
-    const keys = element("p", "intro-keys", "W and S drive and brake, A and D steer, Space is the handbrake.");
+    const keys = element("p", "intro-keys", "W and S drive and brake, A and D steer, Space is the handbrake. F is the free camera.");
     this.start.type = "button";
     this.start.textContent = "Start driving";
     card.append(title, goals, touch, keys, this.start);
@@ -66,13 +66,6 @@ export class Intro {
       // Tab and the modifiers are for getting about the page, not for skipping
       if (this.isOpen && !["Tab", "Shift", "Control", "Alt", "Meta"].includes(e.key)) this.close();
     });
-
-    const again = document.createElement("button");
-    again.type = "button";
-    again.className = "how-to-play";
-    again.textContent = "How to play";
-    again.addEventListener("click", () => this.open());
-    menus.append(again);
 
     if (!introSeen(store)) this.open();
   }

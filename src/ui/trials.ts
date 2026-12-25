@@ -50,6 +50,7 @@ export class TrialsUi {
     this.routes = routes;
     this.best = best;
     this.handlers = handlers;
+    this.menu.name = "menu";
     this.menu.append(el("summary", "", "Time trials"), this.list);
     menus.append(this.menu);
     this.hud.append(this.hudName, this.clock, this.gates, button("Stop", () => handlers.stop()));

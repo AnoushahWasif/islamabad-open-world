@@ -23,6 +23,7 @@ export class ClockUi {
   /** `times` are the jump-to buttons, from presets() for today's date. */
   constructor(menus: HTMLElement, times: readonly [string, number][], mode: Mode, handlers: Handlers) {
     this.menu.className = "clock";
+    this.menu.name = "menu";
     const row = document.createElement("div");
     row.className = "clock-buttons";
     for (const [label, hour] of times) {

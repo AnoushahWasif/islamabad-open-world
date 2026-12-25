@@ -12,7 +12,7 @@ The GIF was recorded from the production build in headless Chrome on a laptop (1
 
 ## How to play
 
-Three things to do: explore, find 8 postcards, and beat 3 time trials. The arrow at the top points to the nearest postcard you haven't found, in a straight line, with the distance left. A short card says all this on the first visit; any tap or key skips it, and **How to play** brings it back.
+Three things to do: explore, find 8 postcards, and beat 3 time trials. The arrow at the top points to the nearest postcard you haven't found, in a straight line, with the distance left. A short card says all this on the first visit; any tap or key skips it, and **How to play** in the menu brings it back.
 
 The car starts in Blue Area, on Luqman Hakeem Road, one street back from Jinnah Avenue.
 
@@ -24,9 +24,9 @@ The car starts in Blue Area, on Luqman Hakeem Road, one street back from Jinnah 
 | Q / E, Shift, drag | | down and up, faster, look around |
 | F | switch to the free camera | back to the car |
 
-On a phone, pads along the bottom steer (left thumb) and brake, handbrake and accelerate (right thumb), and a button at the top right switches the camera. Several fingers work at once.
+On a phone, pads along the bottom steer (left thumb) and brake, handbrake and accelerate (right thumb), several fingers at once. The mini-map is in the top right corner.
 
-The top-left corner shows frames per second, draw calls, triangles and tiles drawn; the speed is at the bottom. Escape stops a time trial.
+**Menu**, top left, holds the postcards found, time trials, time and weather, the free camera and the stats (frames per second, draw calls, triangles and tiles drawn), which are off until you ask for them. The speed is at the bottom. Escape stops a time trial.
 
 ## Features
 
@@ -35,7 +35,7 @@ The top-left corner shows frames per second, draw calls, triangles and tiles dra
 - **The chase camera** swings round after the car with a short lag, and comes in front of a building rather than going inside it.
 - **The ground has real heights**, from the Copernicus GLO-30 elevation model: 507 m at the lowest point of the map, 1,054 m on the Margalla ridge. Daman-e-Koh comes out at 730 m, against a published 731 m. Roads follow the ground and buildings stand on it.
 - **Hills matter to the car.** Gravity slows a climb and speeds a descent, and a car left on an ordinary slope stays put. The car tilts with the ground.
-- **Postcards.** Driving near one of eight landmarks takes its postcard: the game turns the camera from behind the car towards the landmark, rising over any hill in the way, zooms in, and adds the name, a one-line caption and the date. It can be shared with the phone's share sheet or downloaded as a PNG; nothing is uploaded. "Postcards n of 8" in the corner lists which are found.
+- **Postcards.** Driving near one of eight landmarks takes its postcard: the game turns the camera from behind the car towards the landmark, rising over any hill in the way, zooms in, and adds the name, a one-line caption and the date. It can be shared with the phone's share sheet or downloaded as a PNG; nothing is uploaded. "Postcards n of 8" in the menu lists which are found.
 - **The eight landmarks:** Faisal Mosque, Pakistan Monument, Daman-e-Koh, Saidpur Village, Centaurus, Jinnah Avenue, F-9 Park and Lok Virsa, at their published coordinates. A test checks that a road runs well inside each one's trigger radius on the real map.
 - **Faisal Mosque and Pakistan Monument are modelled in code** (OSM has them only as outlines the converter doesn't fetch): the tent-shaped hall with four 88 m minarets, turned to face the qibla, and seven granite petals. The mosque is seen from outside only: its platform is solid, so the car can't drive into the grounds.
 - **Time trials** on three routes:
@@ -76,7 +76,7 @@ Measured on 17 December 2026 on a laptop (Intel Iris Xe, Chrome, production buil
 | Download | about 775 KB in all: JS 165 KB gzipped (budget 400 KB); map 346 KB + invented buildings 134 KB + lanes 44 KB + terrain 81 KB gzipped (budget 3 MB) |
 
 
-**No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, tap the stats box and keep driving for 20 s.
+**No phone numbers yet.** They need a real phone: open the game in Chrome, sideways, pick **Show stats** in the menu, tap the stats box and keep driving for 20 s.
 
 Tests: 568 unit tests in 33 files (Vitest), and Playwright smoke tests that load the built game, drive, start a trial and use the menus, on a laptop-sized and a phone-sized window. Any console error, failed request or CSP violation fails them. They run on every PR, before each deploy and against the live site after it.
 

@@ -130,6 +130,7 @@ export class PostcardPanel {
 export function addAlbum(app: HTMLElement, landmarks: readonly Placed[], taken: { has(id: string): boolean }): { update(): void } {
   const wrapper = document.createElement("details");
   wrapper.className = "album";
+  wrapper.name = "menu"; // sections sharing a name open one at a time
   const summary = document.createElement("summary");
   const list = document.createElement("ul");
   wrapper.append(summary, list);

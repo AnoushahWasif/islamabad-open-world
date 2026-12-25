@@ -6,6 +6,7 @@ import { place, reached } from "./game/landmarks.ts";
 import { approach, changing, grip, target, weathered, type Kind, type Mode } from "./game/weather.ts";
 import { postcardView, postcardZoom } from "./game/postcard.ts";
 import { deviceStorage, Saves } from "./game/save.ts";
+import { START, START_ROAD } from "./game/start.ts";
 import { finishNote, GATE_RADIUS, markerSpot, placeRoutes, startPose, startTrial, stepTrial, type Trial } from "./game/trials.ts";
 import { BOX } from "./map/area.ts";
 import { loadCity, loadFillers, loadLanes, loadTerrain } from "./map/load.ts";
@@ -30,9 +31,6 @@ import { horizontalHalf } from "./world/fov.ts";
 import { lampSpots } from "./world/lamps.ts";
 import { buildLandmarks } from "./world/landmarks.ts";
 import { createWorld } from "./world/scene.ts";
-
-// The car starts on the stretch of Jinnah Avenue nearest this point in Blue Area.
-const START: [number, number] = [300, -300];
 
 async function start(app: HTMLElement): Promise<void> {
   const status = document.createElement("p");
@@ -138,7 +136,7 @@ async function start(app: HTMLElement): Promise<void> {
 
   const input = listen(canvas);
   const pads = addTouchPads(app);
-  let car = spawn(city, START);
+  let car = spawn(city, START, START_ROAD);
   let carry = 0;
   let cameraYaw = car.yaw;
   const trials = new TrialsUi(app, menus, routes, (id) => saves.best(id), {
